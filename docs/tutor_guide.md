@@ -1,0 +1,41 @@
+# Tutor guide
+
+## Agenda
+
+| Section | Minutes | TODOs | Compute on a free T4 |
+|---|---|---|---|
+| 0-1 Why, setup | 4 | - | ~1 min + model downloads in the background |
+| 2 Data | 3 | 2.1 | ~1.5 min |
+| 3 Baselines and the right metric | 9 | 3.1 macro-F1, 3.2 cross-validation | ~1.5 min (CPU) |
+| 4 Labels decide: the label curve | 10 | 4.1 subsets, 4.2 softmax, 4.3 | ~6 min |
+| 5 A zero-shot decision model (Kai) | 10 | 5.1 order flip, 5.2 opaque names | ~14 min, launch, then keep working |
+| 6 A small chat LLM as a classifier | 8 | 6.1 the prompt, 6.2 letters to probabilities | ~11 min, launch, then keep working |
+| 7 Beyond accuracy: `none`, confidence, cost | 10 | 7.1 ECE, 7.2 threshold on validation, 7.3 | seconds |
+| 8 Data quality and the ceiling | 3 | 8.1 | - |
+| 9 Wrap-up | 3 | 9.1 | - |
+
+## Run modes
+
+Set `RUN_MODE` in the second code cell. The limits of each mode are in `LIMITS` in `src/text_classification_workshop/config.py`.
+
+- `"full"` (default on a T4): everything runs live.
+- `"subset"`: fewer test items and Qwen3.5-2B, for a slow or small GPU.
+- `"results"`: no model runs; the scoreboard uses the static reference results. The notebook selects it by itself when there is no CUDA GPU.
+
+## Before the workshop (dry run)
+
+1. Set the GitHub organisation and the release tag in the install cell of `notebooks/workshop_tutor.ipynb` (`PACKAGE`) and in the Colab badges of `README.md`. Then run `make notebooks`.
+2. Create the release tag, so that the notebook installs a fixed version of the package.
+3. Open both notebooks from the tag on Colab with a free T4 and run all cells in `"full"` mode. Check:
+   - Both test sets print `same as the reference test set` (md5).
+   - The three TF-IDF accuracies print `same` (0.875 / 0.836 / 0.546).
+   - The live numbers are close to the static reference rows (`STATIC` in `results.py`).
+   - The model revisions in `MODEL_REVISIONS` (`config.py`) are the versions you measured.
+4. Fill `QWEN35_STATIC` in `results.py` with the full-test-set Qwen3.5 metrics, so that `"results"` mode shows them.
+5. Run the participant notebook once in `"results"` mode (CPU runtime) to check the fallback path.
+
+## Known issues
+
+- **Spam test-set md5 outside Colab.** With other library versions than the measured Colab run (for example `datasets` 5.x and scikit-learn 1.9 locally), the spam test set fingerprint differs (`223bc8db...` instead of `6a9691e4...`). The original research code gives the same different value, so the package reproduces the notebook. The routing fingerprint and all three TF-IDF accuracies still match. In the same environment, cross-validation in TODO 3.2 picks C=100 instead of C=10.
+- **Kai tokenizer warning.** The tokenizer prints a warning about "an incorrect regex pattern ... set `fix_mistral_regex=True`". It is left as is; check whether it changes Kai's numbers.
+- **`"zero labels"` for Kai.** The option descriptions contain two training examples per agent, so "zero labels" is really "two examples in the text". The notebook says so in the tutor notes of section 5.
