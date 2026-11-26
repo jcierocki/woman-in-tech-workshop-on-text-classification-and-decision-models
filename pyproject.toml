@@ -1,0 +1,171 @@
+[project]
+name = "text-classification-workshop"
+version = "0.1.0"
+description = "Workshop: classifying text and JSON with TF-IDF, a fine-tuned encoder, a zero-shot decision model and a small chat LLM."
+readme = "README.md"
+# Colab runs Python 3.12-3.13: keep the lower bound low enough to `pip install` the package there.
+requires-python = ">=3.12"
+# Lower bounds only: on Colab, pip must keep the preinstalled versions of these packages.
+dependencies = [
+    "datasets>=3.0",
+    "huggingface-hub>=0.23",
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scikit-learn>=1.4",
+]
+
+[project.optional-dependencies]
+# GPU parts of the notebook (ModernBERT, Kai, Qwen3.5). Colab has them preinstalled, so the notebook does not install them.
+gpu = [
+    "accelerate>=1.0",
+    "torch>=2.6",
+    "transformers>=5.0",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.0",
+    "nbclient>=0.10",
+    "nbformat>=5.10",
+    "pytest>=9.1.1",
+    "ruff>=0.17.1",
+    "rumdl>=0.2.79",
+    "ty==0.0.99",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<=0.13.8"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "text_classification_workshop"
+
+[tool.uv]
+required-version = ">=0.13.6,<0.14"
+# Rolling 3-day window: stored as exclude-newer-span = "P3D" in uv.lock so it
+# is evaluated fresh on each run and never goes stale.
+exclude-newer = "3 days"
+
+[tool.ty.src]
+exclude = [".jj", "notebooks"]
+
+[tool.ty.analysis]
+# Optional GPU dependencies (`gpu` extra): `make dev` does not install them, because torch is a large download.
+allowed-unresolved-imports = ["torch", "transformers"]
+
+[tool.ruff]
+# The notebooks are teaching material in a compact style: `make stylecheck` and CI check them only for real errors
+# (syntax errors, undefined or unused names) by passing them explicitly with `--select E9,F` (see the Makefile).
+extend-exclude = [".jj", "notebooks"]
+line-length = 120
+output-format = "concise"
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = [
+    # Default rules
+    "E", # pycodestyle errors
+    "F", # Pyflakes
+
+    # Core, non-default rules
+    "C4",  # flake8-comprehensions
+    "C90", # mccabe complex structure
+    "I",   # isort
+    "PT",  # flake8-pytest-style
+    "PL",  # Pylint
+    "SIM", # flake8-simplify
+    "UP",  # pyupgrade
+    "W",   # pycodestyle warnings
+
+    # Extra stable rules
+    "S",     # flake8-bandit
+    "ANN",   # flake8-annotations
+    "B",     # flake8-bugbear
+    "PYI",   # flake8-pyi
+    "PTH",   # flake8-use-pathlib
+    "ARG",   # flake8-unused-arguments
+    "A",     # flake8-builtins
+    "COM",   # flake8-commas
+    "DTZ",   # flake8-datetimez
+    "ISC",   # flake8-implicit-str-concat
+    "ICN",   # flake8-import-conventions
+    "LOG",   # flake8-logging
+    "G",     # flake8-logging-format
+    "PIE",   # flake8-pie
+    "Q",     # flake8-quotes
+    "RET",   # flake8-return
+    "SLOT",  # flake8-slots
+    "TID",   # flake8-tidy-imports
+    "TC",    # flake8-type-checking
+    "FA",    # flake8-future-annotations
+    "SLF",   # flake8-self: private-member-access
+    "N",     # pep8-naming
+    "NPY",   # NumPy-specific rules
+    "PGH",   # pygrep-hooks
+    "FLY",   # flynt
+    "PERF",  # Perflint
+    "DOC",   # pydoclint
+    "PLR",   # Refactor
+    "FURB",  # refurb
+    "RUF",   # Ruff-specific rules
+    "TRY",   # tryceratops
+]
+ignore = [
+    "A005", # stdlib-module-shadowing: this primarily affects attempts to name a module `types.py` which
+    # is a common and convenient practice as long as you don't module-import it without aliasing.
+    "B028",   # no-explicit-stacklevel: missing `warnings.warn(msg, stacklevel=...)` kwarg
+    "D100",   # undocumented-public-module
+    "COM812", # missing-trailing-comma: this primarily affects 2-3 arg function calls taking 3 instead of 2 lines;
+    # keeping this enabled significantly increases the number of code lines and thus is questionable;
+    "TRY003", # raise-vanilla-args: overkill, very annoying, requires creating plenty custom Exceptions.
+    "TC006",  # runtime-cast-value: quoting types like `typing.cast("SomeType", obj)` is no longer needed legacy pattern.
+    "PLR0913", # too-many-arguments: the notebook helpers mirror the research code, which passes data explicitly.
+    "PLR0917", # too-many-positional-arguments: same reason as PLR0913.
+    "BLE001",  # blind-except: the notebook must keep running when one model fails ("Run all" never stops).
+]
+extend-safe-fixes = ["ANN204"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = [
+    "S101",    # assert: core pytest pattern
+    "PLR2004", # magic-value-comparison: tests will naturally contain magic values
+    "DOC201",  # docstring-missing-returns: not needed for fixtures/helpers
+    "TC001",   # type-checking-import: test imports often needed at runtime
+]
+
+[tool.ruff.lint.pydoclint]
+ignore-one-line-docstrings = false
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.format]
+docstring-code-format = true
+docstring-code-line-length = 120
+
+[tool.rumdl]
+output-format = "text"
+line-length = 120
+disable = ["MD013"]
+exclude = [
+    ".jj",
+    ".git",
+    ".github",
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+]
+respect-gitignore = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: downloads the datasets from Hugging Face and runs the notebook (deselect with -m 'not slow')",
+]
+addopts = "-m 'not slow'"

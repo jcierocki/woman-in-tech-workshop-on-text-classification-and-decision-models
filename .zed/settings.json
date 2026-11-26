@@ -1,0 +1,23 @@
+// Both servers run from .venv when it exists, so the editor uses the ty and ruff versions pinned in uv.lock.
+{
+  "languages": {
+    "Python": {
+      // Listing only these disables Zed's other built-in Python servers (basedpyright, pyright, pylsp).
+      "language_servers": [
+        "ty",
+        "ruff"
+      ],
+      "format_on_save": "on",
+      "formatter": [
+        {
+          "code_action": "source.organizeImports.ruff"
+        },
+        {
+          "language_server": {
+            "name": "ruff"
+          }
+        }
+      ]
+    }
+  }
+}
