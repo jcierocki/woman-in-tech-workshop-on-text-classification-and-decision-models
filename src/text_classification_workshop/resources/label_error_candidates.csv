@@ -1,0 +1,66 @@
+task,i,text,gold,majority_pred,n_models
+spam,19,"subject: invoice for citigroupenergy . com
+body: date : 19 - dec - 2001
+thank you for using register . com , your first step on the web
+the following domain name ( s ) have been successfully registered :
+citigroupenergy . com
+invoice
+louise nettelton
+2137 chilton road
+houston , tx 77019
+us
+customer ",ham,spam,3
+spam,145,"subject: hello again
+body: hi darren ,
+did you successfully receive the information i sent to you .
+i would appreciate a response so that i know your needs .
+i am sure your schedule is as busy as mine and i am
+committed to providing dedicated service to all my clients
+and in return i request your lo",ham,spam,3
+spam,156,"subject: new email
+body: yo bro . this is my new email address . save it .
+aggie _ chico 2 @ hotmail . com .
+love you , lacy
+get your private , free email at http : / / www . hotmail . com",ham,spam,5
+spam,253,"subject: tw pnr activity thru december 12 th
+body: fyi . . . . .
+buyer po # poi dekatherm rate / dth daily / total invoice amount
+pnm 27267 500617 15 , 000 $ 0 . 0900 total $ 1 , 350 . 00
+virginia power 27719 500623 9 , 720 $ 0 . 0500 daily $ 498 . 65
+cinergy mktg 27249 500621 15 , 000 $ 0 . 1000 da",ham,spam,3
+spam,357,"subject: spring savings certificate - take 30 % off
+body: save 30 % when you use our customer appreciation spring savings
+certificate at foot locker , lady foot locker , kids foot locker and at
+our online stores !
+welcome to our customer appreciation spring savings certificate !
+use the special cert",ham,spam,4
+route,2,How do I top up my card?,transfer_into_account,topping_up_by_card,6
+route,5,Are both Visa and Mastercard accepted?,none,supported_cards_and_currencies,3
+route,58,"Hello, I am facing the issue with my new card as payments are declining again and again. Please help me in this issue.",declined_card_payment,none,3
+route,80,I have a top up that didn't go through.  Why?,top_up_failed,pending_top_up,3
+route,81,What are the ATMs that will accept this card?,none,supported_cards_and_currencies,3
+route,98,What are the fees of using an international card to add money?,none,supported_cards_and_currencies,3
+route,105,How do I change currencies to euros?,fiat_currency_support,exchange_via_app,4
+route,126,How long does a UK transfer take?,balance_not_updated_after_bank_transfer,transfer_timing,4
+route,128,how long dies it take for transfers to reflect on my balance,transfer_timing,balance_not_updated_after_bank_transfer,3
+route,134,Why was I unable to do a transfer?,declined_transfer,failed_transfer,5
+route,147,How long until my transfer will be available to me,balance_not_updated_after_bank_transfer,pending_transfer,3
+route,154,How much can I expect to pay to top up a US card?,none,supported_cards_and_currencies,3
+route,161,What all currencies can be exchanged?,exchange_via_app,fiat_currency_support,4
+route,169,What countries do you support?,none,fiat_currency_support,3
+route,170,How come my disposable virtual card used to pay for a gym subscription got rejected?,none,declined_card_payment,3
+route,171,The account transfer I was trying to do failed.,beneficiary_not_allowed,failed_transfer,3
+route,206,How can I top-up my card?,top_up_by_cash_or_cheque,topping_up_by_card,5
+route,227,Can you help with a transfer to an account,beneficiary_not_allowed,transfer_into_account,3
+route,232,The transfer I did hasn't arrived,transfer_not_received_by_recipient,balance_not_updated_after_bank_transfer,3
+route,275,What will happen if I want to add money using an international card? Will I run into any fees?,none,topping_up_by_card,3
+route,285,My transfer hasn't gone through yet.,pending_transfer,balance_not_updated_after_bank_transfer,3
+route,319,Do you offer Visa or Mastercard?,none,supported_cards_and_currencies,3
+route,331,What currencies will this app exchange?,exchange_via_app,fiat_currency_support,3
+route,333,I want to make a currency exchange to EU.,fiat_currency_support,exchange_via_app,3
+route,427,Why hasn't my top-up been completed?,pending_top_up,top_up_failed,3
+route,431,My card is being declined online. Could you tell me what might be broken or wrong with the account?,declined_transfer,declined_card_payment,3
+route,454,How long can an EU transfer take?,pending_transfer,transfer_timing,3
+route,467,The card got declined twice when I tried to use it to buy something online yesterday.,declined_transfer,declined_card_payment,3
+route,482,I have tried transferring money numerous times.  All I keep getting is an error message.  Can you tell me what is going on and how this van be fixed?,beneficiary_not_allowed,failed_transfer,3
+route,499,Is there a transfer fee?,none,exchange_charge,4
