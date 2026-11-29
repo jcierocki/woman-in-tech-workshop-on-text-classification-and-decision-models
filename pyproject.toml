@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "datasets>=3.0",
     "huggingface-hub>=0.23",
+    "ipython>=8.0",
     "matplotlib>=3.8",
     "numpy>=1.26",
     "pandas>=2.1",
@@ -51,14 +52,15 @@ exclude-newer = "3 days"
 [tool.ty.src]
 exclude = [".jj", "notebooks"]
 
+[tool.ty.environment]
+extra-paths = ["scripts"]
+
 [tool.ty.analysis]
 # Optional GPU dependencies (`gpu` extra): `make dev` does not install them, because torch is a large download.
 allowed-unresolved-imports = ["torch", "transformers"]
 
 [tool.ruff]
-# The notebooks are teaching material in a compact style: `make stylecheck` and CI check them only for real errors
-# (syntax errors, undefined or unused names) by passing them explicitly with `--select E9,F` (see the Makefile).
-extend-exclude = [".jj", "notebooks"]
+extend-exclude = [".jj"]
 line-length = 120
 output-format = "concise"
 
@@ -122,9 +124,9 @@ ignore = [
     # keeping this enabled significantly increases the number of code lines and thus is questionable;
     "TRY003", # raise-vanilla-args: overkill, very annoying, requires creating plenty custom Exceptions.
     "TC006",  # runtime-cast-value: quoting types like `typing.cast("SomeType", obj)` is no longer needed legacy pattern.
-    "PLR0913", # too-many-arguments: the notebook helpers mirror the research code, which passes data explicitly.
+    "PLR0913", # too-many-arguments: the notebook helpers get their data explicitly, instead of from global state.
     "PLR0917", # too-many-positional-arguments: same reason as PLR0913.
-    "BLE001",  # blind-except: the notebook must keep running when one model fails ("Run all" never stops).
+    "NPY002",  # numpy-legacy-random: the reference data and checks were built with the legacy `RandomState`.
 ]
 extend-safe-fixes = ["ANN204"]
 
@@ -135,6 +137,13 @@ extend-safe-fixes = ["ANN204"]
     "DOC201",  # docstring-missing-returns: not needed for fixtures/helpers
     "TC001",   # type-checking-import: test imports often needed at runtime
 ]
+"**/exercises.py" = ["PLR2004"] # magic-value-comparison: the self-checks compare with known toy results
+# Teaching code: no annotations needed, toy values are fine, the cells keep the loaded models in globals for later
+# cells, the GPU functions import the optional `transformers` when they run, and the install cell runs pip.
+# `zip(edges[:-1], edges[1:])` is the textbook form in the ECE solution.
+"*.ipynb" = ["ANN", "DOC", "PLR2004", "PLW0603", "PLC0415", "S603", "RUF007", "B905"]
+# The participant notebook imports names that only the participants' own TODO code uses.
+"notebooks/workshop.ipynb" = ["F401", "ARG001"]
 
 [tool.ruff.lint.pydoclint]
 ignore-one-line-docstrings = false
@@ -148,6 +157,7 @@ ban-relative-imports = "all"
 [tool.ruff.format]
 docstring-code-format = true
 docstring-code-line-length = 120
+exclude = ["notebooks/workshop.ipynb"] # generated from the tutor notebook by `make notebooks`
 
 [tool.rumdl]
 output-format = "text"
@@ -166,7 +176,8 @@ respect-gitignore = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 markers = [
-    "slow: downloads the datasets from Hugging Face and runs the notebook (deselect with -m 'not slow')",
+    "slow: downloads the datasets from Hugging Face and runs the notebooks (deselect with -m 'not slow')",
 ]
 addopts = "-m 'not slow'"

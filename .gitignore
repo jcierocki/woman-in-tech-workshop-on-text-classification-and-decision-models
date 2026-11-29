@@ -228,6 +228,4 @@ __marimo__/
 # macOS Finder metadata
 .DS_Store
 
-# Workshop data and outputs created when the notebook runs locally
-workshop_data/
 .jj/

@@ -12,19 +12,12 @@ dev-gpu: uv-check
 	@test -d .venv || uv venv --prompt text-classification-workshop
 	uv sync --locked --extra gpu
 
-## Run linter + formatter. Safe fixes are automatically applied. Unsafe ones are printed to console.
+## Run linter + formatter on the code and the notebooks. Safe fixes are applied. Unsafe ones are printed to console.
 stylecheck:
 	uv run ruff format
 	uv run ruff check --fix
 	uv run ruff check --diff --unsafe-fixes
-	$(MAKE) notebook-lint
 	uv run rumdl check --fix
-
-## Check the notebooks for real errors only (syntax, undefined or unused names). The participant notebook imports
-## names that only the participants' TODO code uses, so unused imports are allowed there.
-notebook-lint:
-	uv run ruff check notebooks/workshop_tutor.ipynb --select E9,F
-	uv run ruff check notebooks/workshop.ipynb --select E9,F --ignore F401
 
 ## Run type checker with auto-fixes.
 typecheck:
@@ -34,16 +27,16 @@ typecheck:
 test:
 	uv run pytest
 
-## Run all tests, including the notebook run on a CPU (downloads both datasets from Hugging Face, ~2 min).
+## Run all tests, including both notebooks on a CPU (downloads both datasets from Hugging Face, ~1 min).
 test-slow:
 	uv run pytest -m ""
 
-## Clean the tutor notebook and regenerate the participant notebook from it.
+## Clear the outputs of the tutor notebook and regenerate the participant notebook from it.
 notebooks:
-	uv run -m text_classification_workshop.participant_notebook
+	uv run python scripts/make_participant_notebook.py
 
 ## Fail if a notebook has outputs or the participant notebook is out of date.
 notebooks-check:
-	uv run -m text_classification_workshop.participant_notebook --check
+	uv run python scripts/make_participant_notebook.py --check
 
-.PHONY: uv-check dev dev-gpu stylecheck notebook-lint typecheck test test-slow notebooks notebooks-check
+.PHONY: uv-check dev dev-gpu stylecheck typecheck test test-slow notebooks notebooks-check

@@ -1,17 +1,14 @@
-import json
 from pathlib import Path
 
+import nbformat
 import pytest
-
-from text_classification_workshop.participant_notebook import (
-    PARTICIPANT_PATH,
-    TUTOR_PATH,
-    SolutionMarkerError,
-    main,
+from make_participant_notebook import (
+    PARTICIPANT_NOTEBOOK,
+    TUTOR_NOTEBOOK,
     make_participant_notebook,
-    strip_code_solutions,
-    strip_markdown_solutions,
+    remove_solutions,
 )
+from nbclient import NotebookClient
 
 pytestmark = pytest.mark.usefixtures("run_from_repository_root")
 
@@ -26,57 +23,63 @@ def test_code_solution_is_replaced_by_the_stub_with_the_same_indentation() -> No
         '    ### STUB raise NotImplementedError("TODO 1.1")\n'
     )
 
-    assert strip_code_solutions(cell) == 'def f(x):\n    """Doc."""\n    raise NotImplementedError("TODO 1.1")\n'
+    assert remove_solutions("code", cell) == 'def f(x):\n    """Doc."""\n    raise NotImplementedError("TODO 1.1")\n'
 
 
 def test_unclosed_code_solution_is_an_error() -> None:
-    with pytest.raises(SolutionMarkerError):
-        strip_code_solutions("### BEGIN SOLUTION\nx = 1\n")
+    with pytest.raises(ValueError, match="unclosed"):
+        remove_solutions("code", "### BEGIN SOLUTION\nx = 1\n")
 
 
 def test_markdown_tutor_notes_are_removed() -> None:
     cell = "Question?\n\n<!-- BEGIN SOLUTION -->\n**Tutor notes.** The answer.\n<!-- END SOLUTION -->\n\n> Summary."
 
-    assert strip_markdown_solutions(cell) == "Question?\n\n\n> Summary."
+    assert remove_solutions("markdown", cell) == "Question?\n\n\n> Summary."
 
 
 def test_participant_notebook_contains_no_solution_or_tutor_note() -> None:
-    participant = make_participant_notebook(json.loads(TUTOR_PATH.read_text(encoding="utf-8")))
-    text = json.dumps(participant)
+    participant = make_participant_notebook(nbformat.read(TUTOR_NOTEBOOK, as_version=4))
+    text = "\n".join(cell.source for cell in participant.cells)
 
     for marker in ("BEGIN SOLUTION", "END SOLUTION", "### STUB", "Tutor notes"):
         assert marker not in text
-    assert "NotImplementedError" in text
+    assert text.count("raise NotImplementedError") == 11
 
 
-def test_committed_notebooks_are_clean_and_up_to_date() -> None:
-    assert main(["--check"]) == 0
+def test_committed_participant_notebook_is_up_to_date() -> None:
+    committed = nbformat.read(PARTICIPANT_NOTEBOOK, as_version=4)
+    expected = make_participant_notebook(nbformat.read(TUTOR_NOTEBOOK, as_version=4))
+
+    assert [c.source for c in committed.cells] == [c.source for c in expected.cells]
 
 
-def test_every_todo_of_the_tutor_notebook_has_a_stub() -> None:
-    tutor = json.loads(TUTOR_PATH.read_text(encoding="utf-8"))
-    for cell in tutor["cells"]:
-        source = "".join(cell["source"])
-        if cell["cell_type"] == "code" and "### BEGIN SOLUTION" in source:
-            assert "### STUB" in source, source[:80]
+def _run_notebook_on_cpu(path: Path, working_dir: Path) -> str:
+    notebook = nbformat.read(path, as_version=4)
+    NotebookClient(
+        notebook, timeout=1800, kernel_name="python3", resources={"metadata": {"path": str(working_dir)}}
+    ).execute()
+    return "".join(
+        output.get("text", "") for cell in notebook.cells if cell.cell_type == "code" for output in cell.outputs
+    )
 
 
 @pytest.mark.slow
-def test_participant_notebook_runs_on_a_cpu_in_results_mode(tmp_path: Path) -> None:
-    """Downloads both datasets from Hugging Face and runs every cell (~2 min)."""
-    import nbformat  # noqa: PLC0415 - only needed by this slow test
-    from nbclient import NotebookClient  # noqa: PLC0415
+def test_tutor_notebook_runs_and_its_solutions_pass_every_check(tmp_path: Path) -> None:
+    """Downloads both datasets from Hugging Face and runs every cell in results mode (~2 min)."""
+    outputs = _run_notebook_on_cpu(TUTOR_NOTEBOOK, tmp_path)
 
-    notebook = nbformat.read(PARTICIPANT_PATH, as_version=4)
-    NotebookClient(
-        notebook, timeout=1800, kernel_name="python3", resources={"metadata": {"path": str(tmp_path)}}
-    ).execute()
-
-    outputs = "".join(
-        "".join(output.get("text", ""))
-        for cell in notebook.cells
-        if cell.cell_type == "code"
-        for output in cell.outputs
-    )
     assert "route test set md5 97872c08a65f54d06311d4a08690392f   same as the reference test set" in outputs
     assert "DIFFERENT" not in outputs  # the TF-IDF accuracies of the reference run
+    assert "[check]" not in outputs
+    assert "[TODO" not in outputs  # no reference answer was needed
+
+
+@pytest.mark.slow
+def test_participant_notebook_runs_with_the_reference_answers(tmp_path: Path) -> None:
+    """Downloads both datasets from Hugging Face and runs every cell in results mode (~2 min)."""
+    outputs = _run_notebook_on_cpu(PARTICIPANT_NOTEBOOK, tmp_path)
+
+    assert "route test set md5 97872c08a65f54d06311d4a08690392f   same as the reference test set" in outputs
+    assert "DIFFERENT" not in outputs
+    assert "[TODO 3.1] not implemented yet" in outputs
+    assert "[TODO 2.1 not filled in]" in outputs

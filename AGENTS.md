@@ -5,21 +5,25 @@
 - `notebooks/workshop_tutor.ipynb` is the single source of truth of the workshop. Edit only this notebook.
 - `notebooks/workshop.ipynb` is generated from it by `make notebooks`. Never edit it by hand.
 - `src/text_classification_workshop/` holds the notebook's plumbing: data, metrics, self-checks, scoreboard, plots. The teaching code (models, prompts, TODOs) stays in the notebook, so participants can read it.
+- `scripts/make_participant_notebook.py` is a dev tool. It is not part of the package that Colab installs.
+- The package has no global state. Helpers get the tasks (`SPAM_TASK`, `ROUTE_TASK`), the `Scoreboard` (`board`) and the run mode as arguments.
 - The package must keep running on Google Colab: no new heavy dependencies, lower version bounds only, and `torch` / `transformers` stay optional (`gpu` extra; Colab has them preinstalled).
 
 ## Notebook rules
 
 - Mark solutions in code cells with `### BEGIN SOLUTION` / `### END SOLUTION`, followed by a `### STUB <code>` line for the participant version.
 - Mark tutor notes in markdown cells with `<!-- BEGIN SOLUTION -->` / `<!-- END SOLUTION -->`.
-- Commit notebooks without outputs. `make notebooks` cleans the tutor notebook and regenerates the participant notebook.
-- The data builders, seeds and the test-set md5 values must stay identical to the reference runs. If a change alters them, update `EXPECTED_TEST_MD5` and the static reference results together, after a new measured Colab run.
+- The cell after a function TODO wraps the participant's function once: `macro_f1 = with_reference_fallback("3.1", macro_f1, reference_macro_f1, check=check_macro_f1)`. It runs the self-check, and later calls fall back to the reference answer if the function is not done. Value TODOs use `value_or_placeholder(...)` where the value is used.
+- A GPU step runs through `run_gpu_step(RUN_MODE, name, function, *args, **kwargs)`: it is skipped in "results" mode, and a failure does not stop "Run all".
+- Commit notebooks without outputs. `make notebooks` clears the tutor notebook and regenerates the participant notebook.
+- The data builders, seeds and the test-set md5 values must stay identical to the reference runs. If a change alters them, update `EXPECTED_TEST_MD5` and `resources/reference_results.csv` together, after a new measured Colab run.
 
 ## Tooling
 
-- Run Python only through `uv run`. Prefer module syntax: `uv run -m text_classification_workshop.participant_notebook`.
+- Run Python only through `uv run`, e.g. `uv run python scripts/make_participant_notebook.py`.
 - Add dependencies only with `uv add ...`. Never use `pip`.
 - After each code change, run `make stylecheck`, `make typecheck` and `make test`. Fix all errors before you finish.
-- After each notebook change, run `make notebooks`.
+- After each notebook change, run `make notebooks`. `make test-slow` runs both notebooks on a CPU.
 
 ## Python code
 
@@ -28,13 +32,14 @@
 - The package supports Python 3.12+ (Colab), and development uses Python 3.13. Do not use `from __future__ import annotations`.
 - Do not quote types. Write `x: MyType`, not `x: "MyType"`.
 - Do not use `object` in type annotations. For arbitrary types, use generics (`def f[T](x: T) -> T`). Use `typing.Any` only as a last resort.
+- Annotate arrays as `np.ndarray`. No type aliases for array shapes or dtypes.
 - For badly annotated third-party libraries, use `typing.cast()`.
 - Use `# ty: ignore[<rule>]` only for deliberate exceptions. Never use it just to hide a new diagnostic.
 
 ### Naming
 
 - Use self-documenting names for functions, methods, variables, and classes. Long names are fine.
-- Start function and method names with a verb. Exception: names that the notebook already uses and that participants see (`static`, `scoreboard`, `need`, `todo`).
+- Start function and method names with a verb (`show_...`, `run_...`, `check_...`, `get_...`). The exercise functions that participants write keep the names that the TODO cells give them.
 - Prefix module-internal functions and constants with `_`.
 
 ### Code Structure
@@ -44,7 +49,7 @@
 
 ### Collections
 
-- To apply an existing function to a collection, use `map()` instead of a comprehension: `list(map(rec_json, records))`.
+- To apply an existing function to a collection, use `map()` instead of a comprehension: `list(map(spam_record_to_json, records))`.
 - If a collection is iterated only once, do not build it. Use a generator instead.
 
 ### Libraries
@@ -53,7 +58,9 @@
 
 ### Docstrings and comments
 
-- Keep docstrings short. Skip `Args:` and `Returns:` for simple functions with one argument.
+- Write a docstring only when the name and the types do not say it already. Keep it to one or two lines. No `Args:` / `Returns:` sections.
+- Comments explain why, not what. No section-banner comments.
+- No inline `noqa` with an explanation. Put a real exception in `pyproject.toml` with one reason.
 - Every TODO in the package needs a GitHub issue number: `# TODO(#12): <description>`. The `# TODO n.m` cells of the notebook are exercises, not code TODOs.
 
 ## Writing

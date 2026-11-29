@@ -29,9 +29,10 @@ Set `RUN_MODE` in the second code cell. The limits of each mode are in `LIMITS` 
 3. Open both notebooks from the tag on Colab with a free T4 and run all cells in `"full"` mode. Check:
    - Both test sets print `same as the reference test set` (md5).
    - The three TF-IDF accuracies print `same` (0.875 / 0.836 / 0.546).
-   - The live numbers are close to the static reference rows (`STATIC` in `results.py`).
-   - The model revisions in `MODEL_REVISIONS` (`config.py`) are the versions you measured.
-4. Fill `QWEN35_STATIC` in `results.py` with the full-test-set Qwen3.5 metrics, so that `"results"` mode shows them.
+   - The live numbers are close to the reference rows (`src/text_classification_workshop/resources/reference_results.csv`): ModernBERT k=8 / 32 / 150, Kai, Qwen3.5.
+   - No cell prints `[failed]`. The teaching cells were restyled after the last measured run, and only a GPU run tests them.
+   - The revisions in `MODEL_REVISIONS` and `DATASET_REVISIONS` (`config.py`) are the versions you measured.
+4. Fill the two `Qwen3.5 (zero-shot)` rows of `reference_results.csv` with the full-test-set metrics, so that `"results"` mode shows them.
 5. Run the participant notebook once in `"results"` mode (CPU runtime) to check the fallback path.
 
 ## Known issues

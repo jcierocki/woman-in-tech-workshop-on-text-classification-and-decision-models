@@ -49,9 +49,6 @@ jobs:
       - name: Run linter
         run: uv run ruff check
 
-      - name: Lint the notebooks
-        run: make notebook-lint
-
       - name: Check that the notebooks are clean and the participant notebook is up to date
         run: make notebooks-check
 
@@ -64,7 +61,7 @@ jobs:
       - name: Run tests
         run: uv run pytest
 
-  # Runs the participant notebook on a CPU ("results" mode). It downloads both datasets from Hugging Face,
+  # Runs both notebooks on a CPU ("results" mode). It downloads both datasets from Hugging Face,
   # so it runs only on main and on demand, not on every pull request.
   notebook-run:
     runs-on: ubuntu-latest
@@ -83,5 +80,5 @@ jobs:
       - name: Install dependencies
         run: make dev
 
-      - name: Run the participant notebook on a CPU
+      - name: Run both notebooks on a CPU
         run: uv run pytest -m slow
