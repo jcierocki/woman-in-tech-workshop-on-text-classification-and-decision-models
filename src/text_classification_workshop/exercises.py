@@ -1,8 +1,8 @@
 """The exercise mechanism and the self-checks. An unfinished TODO never stops "Run all": a reference answer is used."""
 
 import functools
-import inspect
 from collections.abc import Callable
+from types import EllipsisType
 
 import numpy as np
 from sklearn.metrics import f1_score
@@ -13,45 +13,47 @@ from text_classification_workshop.metrics import expected_calibration_error
 
 
 def with_reference_fallback[**P, R](
-    todo_id: str,
-    participant_function: Callable[P, R],
-    reference_function: Callable[P, R],
-    check: Callable[[Callable[P, R]], None] | None = None,
-) -> Callable[P, R]:
-    """Run the self-check on the participant's function, then return it wrapped: when a call fails or returns
-    None, the reference answer is used instead, and a note is printed once."""
-    participant_function = inspect.unwrap(participant_function)  # the check cell may run twice
-    if check is not None:
-        try:
-            check(participant_function)
-        except NotImplementedError:
-            print(f"  [TODO {todo_id}] not implemented yet: the notebook uses the reference answer")
-        except Exception as e:
-            print(f"  [check] TODO {todo_id} raised {type(e).__name__}: {str(e)[:160]}")
-    fallback_reported = False
+    todo_id: str, reference_function: Callable[P, R], check: Callable[[Callable[P, R]], None] | None = None
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Decorator for the function of a TODO. It runs the self-check when the cell runs. Later calls that fail or
+    return None use the reference answer instead, and print a note once."""
 
-    @functools.wraps(participant_function)
-    def call_with_fallback(*args: P.args, **kwargs: P.kwargs) -> R:
-        nonlocal fallback_reported
-        try:
-            result = participant_function(*args, **kwargs)
-        except Exception as e:
-            reason = "is not implemented yet" if isinstance(e, NotImplementedError) else f"raised {type(e).__name__}"
-        else:
-            if result is not None:
-                return result
-            reason = "returned None"
-        if not fallback_reported:
-            fallback_reported = True
-            print(f"[TODO {todo_id}] your function {reason}: using the reference answer")
-        return reference_function(*args, **kwargs)
+    def decorate(participant_function: Callable[P, R]) -> Callable[P, R]:
+        if check is not None:
+            try:
+                check(participant_function)
+            except NotImplementedError:
+                print(f"  [TODO {todo_id}] not implemented yet: the notebook uses the reference answer")
+            except Exception as e:
+                print(f"  [check] TODO {todo_id} raised {type(e).__name__}: {str(e)[:160]}")
+        fallback_reported = False
 
-    return call_with_fallback
+        @functools.wraps(participant_function)
+        def call_with_fallback(*args: P.args, **kwargs: P.kwargs) -> R:
+            nonlocal fallback_reported
+            try:
+                result = participant_function(*args, **kwargs)
+            except Exception as e:
+                reason = (
+                    "is not implemented yet" if isinstance(e, NotImplementedError) else f"raised {type(e).__name__}"
+                )
+            else:
+                if result is not None:
+                    return result
+                reason = "returned None"
+            if not fallback_reported:
+                fallback_reported = True
+                print(f"[TODO {todo_id}] your function {reason}: using the reference answer")
+            return reference_function(*args, **kwargs)
+
+        return call_with_fallback
+
+    return decorate
 
 
-def value_or_placeholder[T](value: T | None, todo_id: str, placeholder: T) -> T:
+def value_or_placeholder[T](value: T | EllipsisType | None, todo_id: str, placeholder: T) -> T:
     """For value TODOs: a value left as `...` (or None) is replaced by a placeholder."""
-    if value is None or value is Ellipsis:
+    if value is None or isinstance(value, EllipsisType):
         print(f"[TODO {todo_id} not filled in] continuing with a placeholder, so that 'Run all' keeps going")
         return placeholder
     return value

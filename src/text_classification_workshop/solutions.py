@@ -20,7 +20,9 @@ def reference_macro_f1(y_true: np.ndarray, y_pred: np.ndarray, n_classes: int) -
     return float(np.mean(f1_per_class))
 
 
-def reference_choose_c(texts: list[str], y: np.ndarray, grid: Sequence[float], folds: int = 5) -> tuple[float, dict]:
+def reference_choose_c(
+    texts: list[str], y: np.ndarray, grid: Sequence[float], folds: int = 5
+) -> tuple[float, dict[float, float]]:
     n_classes = int(y.max()) + 1
     scores = {}
     for c in grid:
@@ -40,9 +42,9 @@ def reference_softmax_probs(logits: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     return probs, probs.argmax(axis=1)
 
 
-def reference_flip_stats(p_forward: np.ndarray, p_reversed: np.ndarray) -> dict[str, float]:
-    flipped = p_forward.argmax(1) != p_reversed.argmax(1)
-    confidence = p_forward.max(1)
+def reference_flip_stats(p_fwd: np.ndarray, p_rev: np.ndarray) -> dict[str, float]:
+    flipped = p_fwd.argmax(1) != p_rev.argmax(1)
+    confidence = p_fwd.max(1)
     return {
         "flip_rate": float(flipped.mean()),
         "conf_flipped": float(confidence[flipped].mean()) if flipped.any() else float("nan"),
@@ -62,13 +64,13 @@ def reference_build_user_prompt(state: str, options: list[Option], question: str
     return f"{question}\n\nOptions:\n{lines}\n\nInput:\n{state}\n\nAnswer with the single letter of the best option."
 
 
-def reference_letter_probs(last_logits: np.ndarray, letter_ids: Sequence[int]) -> np.ndarray:
-    return reference_softmax_probs(last_logits[:, list(letter_ids)])[0]
+def reference_letter_probs(last_logits: np.ndarray, letter_ids: list[int]) -> np.ndarray:
+    return reference_softmax_probs(last_logits[:, letter_ids])[0]
 
 
-def reference_policy_cost(probs: np.ndarray, y: np.ndarray, threshold: float) -> float:
-    """Mean cost per message when every message with confidence below `threshold` goes to a human."""
-    to_human = probs.max(1) < threshold
+def reference_policy_cost(probs: np.ndarray, y: np.ndarray, t: float) -> float:
+    """Mean cost per message when every message with confidence below the threshold `t` goes to a human."""
+    to_human = probs.max(1) < t
     correct = probs.argmax(1) == y
     costs = np.where(to_human, COSTS["handoff"], np.where(correct, COSTS["correct"], COSTS["wrong"]))
     return float(costs.mean())

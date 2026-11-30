@@ -68,32 +68,38 @@ def test_reference_choose_c_returns_one_score_per_value_of_the_grid() -> None:
     assert best in scores
 
 
-def _not_implemented(x: int) -> int:
-    raise NotImplementedError
+def _double(x: int) -> int:
+    return 2 * x
 
 
 def test_fallback_uses_the_reference_and_reports_it_once(capsys: pytest.CaptureFixture[str]) -> None:
-    double = exercises.with_reference_fallback("t.1", _not_implemented, lambda x: 2 * x)
+    @exercises.with_reference_fallback("t.1", _double)
+    def double(x: int) -> int:
+        raise NotImplementedError
 
     assert [double(3), double(4)] == [6, 8]
     assert capsys.readouterr().out.count("[TODO t.1] your function is not implemented yet") == 1
 
 
 def test_fallback_keeps_the_participant_result() -> None:
-    add_one = exercises.with_reference_fallback("t.2", lambda x: x + 1, lambda x: 2 * x)
+    @exercises.with_reference_fallback("t.2", _double)
+    def add_one(x: int) -> int:
+        return x + 1
 
     assert add_one(3) == 4
 
 
-def test_fallback_checks_the_participant_function_and_not_an_earlier_wrapper(
+def test_fallback_runs_the_check_on_the_participant_function_when_the_cell_runs(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     checked: list[Callable[[int], int]] = []
-    wrapped_once = exercises.with_reference_fallback("t.3", _not_implemented, lambda x: x, check=checked.append)
 
-    exercises.with_reference_fallback("t.3", wrapped_once, lambda x: x, check=checked.append)  # the cell runs again
+    def unfinished(x: int) -> int:
+        raise NotImplementedError
 
-    assert checked == [_not_implemented, _not_implemented]
+    exercises.with_reference_fallback("t.3", _double, check=checked.append)(unfinished)
+
+    assert checked == [unfinished]
     assert capsys.readouterr().out == ""
 
 
@@ -101,7 +107,9 @@ def test_fallback_reports_an_unfinished_function_found_by_the_check(capsys: pyte
     def check(function: Callable[[int], int]) -> None:
         function(1)
 
-    exercises.with_reference_fallback("t.4", _not_implemented, lambda x: x, check=check)
+    @exercises.with_reference_fallback("t.4", _double, check=check)
+    def unfinished(x: int) -> int:
+        raise NotImplementedError
 
     assert "[TODO t.4] not implemented yet" in capsys.readouterr().out
 

@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import resources
+from types import EllipsisType
 from typing import Any
 
 import numpy as np
@@ -272,7 +273,7 @@ def show_label_candidates(route: Task) -> None:
         print(route_candidates[["i", "text", "gold", "majority_pred", "n_models"]].head(10).to_string(index=False))
 
 
-def report_label_error_audit(verdict: Mapping[int, str] | None, route: Task, board: Scoreboard) -> None:
+def report_label_error_audit(verdict: Mapping[int, str] | EllipsisType | None, route: Task, board: Scoreboard) -> None:
     """`verdict` (TODO 8.1): test index -> "gold" | "model" | "ambiguous", for the first 10 routing candidates."""
     candidates = _load_label_candidates()
     route_candidates = candidates[candidates.task == "route"]

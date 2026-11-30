@@ -13,7 +13,8 @@
 
 - Mark solutions in code cells with `### BEGIN SOLUTION` / `### END SOLUTION`, followed by a `### STUB <code>` line for the participant version.
 - Mark tutor notes in markdown cells with `<!-- BEGIN SOLUTION -->` / `<!-- END SOLUTION -->`.
-- The cell after a function TODO wraps the participant's function once: `macro_f1 = with_reference_fallback("3.1", macro_f1, reference_macro_f1, check=check_macro_f1)`. It runs the self-check, and later calls fall back to the reference answer if the function is not done. Value TODOs use `value_or_placeholder(...)` where the value is used.
+- A function TODO has a decorator: `@with_reference_fallback("3.1", reference_macro_f1, check=check_macro_f1)`. It runs the self-check when the cell runs, and later calls fall back to the reference answer if the function is not done. The reference answer has the same signature (parameter names and types) as the participant's function. Value TODOs use `value_or_placeholder(...)` where the value is used.
+- Every function in the notebook has type annotations (ruff enforces them). The transformers types (`PreTrainedModel`, `PreTrainedTokenizerBase`, `BatchEncoding`) are `None` on a CPU-only setup, so use only them, not `torch.*`, in the annotations of the GPU functions.
 - A GPU step runs through `run_gpu_step(RUN_MODE, name, function, *args, **kwargs)`: it is skipped in "results" mode, and a failure does not stop "Run all".
 - Commit notebooks without outputs. `make notebooks` clears the tutor notebook and regenerates the participant notebook.
 - The data builders, seeds and the test-set md5 values must stay identical to the reference runs. If a change alters them, update `EXPECTED_TEST_MD5` and `resources/reference_results.csv` together, after a new measured Colab run.

@@ -71,7 +71,7 @@ docs/tutor_guide.md         # timings, run modes, dry-run checklist
 ## How the exercises work
 
 - Every exercise is a cell marked `# TODO n.m (x min)`.
-- The cell after each TODO runs a self-check on your function. If the TODO is not done, the notebook prints a note and uses a reference answer, so `Run all` always works.
+- The decorator above each TODO function runs a self-check when you run the cell. If the TODO is not done, the notebook prints a note and uses a reference answer, so `Run all` always works.
 - In the tutor notebook, the solutions are between `### BEGIN SOLUTION` and `### END SOLUTION`, followed by a `### STUB` line. `make notebooks` replaces each solution with its stub in the participant notebook and removes the tutor notes.
 
 ## Data and models

@@ -138,10 +138,10 @@ extend-safe-fixes = ["ANN204"]
     "TC001",   # type-checking-import: test imports often needed at runtime
 ]
 "**/exercises.py" = ["PLR2004"] # magic-value-comparison: the self-checks compare with known toy results
-# Teaching code: no annotations needed, toy values are fine, the cells keep the loaded models in globals for later
-# cells, the GPU functions import the optional `transformers` when they run, and the install cell runs pip.
+# Teaching code: toy values are fine, the cells keep the loaded models in globals for later cells, the GPU
+# functions import the optional `transformers` when they run, and the install cell runs pip.
 # `zip(edges[:-1], edges[1:])` is the textbook form in the ECE solution.
-"*.ipynb" = ["ANN", "DOC", "PLR2004", "PLW0603", "PLC0415", "S603", "RUF007", "B905"]
+"*.ipynb" = ["DOC", "PLR2004", "PLW0603", "PLC0415", "S603", "RUF007", "B905"]
 # The participant notebook imports names that only the participants' own TODO code uses.
 "notebooks/workshop.ipynb" = ["F401", "ARG001"]
 
