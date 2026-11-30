@@ -8,8 +8,10 @@ requires-python = ">=3.12"
 # Lower bounds only: on Colab, pip must keep the preinstalled versions of these packages.
 dependencies = [
     "datasets>=3.0",
+    "httpx>=0.27",
     "huggingface-hub>=0.23",
     "ipython>=8.0",
+    "litellm>=1.111.0",
     "matplotlib>=3.8",
     "numpy>=1.26",
     "pandas>=2.1",
@@ -22,6 +24,9 @@ gpu = [
     "accelerate>=1.0",
     "torch>=2.6",
     "transformers>=5.0",
+]
+mlx = [
+    "mlx-lm>=0.31 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
 ]
 
 [dependency-groups]
@@ -57,7 +62,7 @@ extra-paths = ["scripts"]
 
 [tool.ty.analysis]
 # Optional GPU dependencies (`gpu` extra): `make dev` does not install them, because torch is a large download.
-allowed-unresolved-imports = ["torch", "transformers"]
+allowed-unresolved-imports = ["torch", "transformers", "mlx", "mlx_lm"]
 
 [tool.ruff]
 extend-exclude = [".jj"]
@@ -138,8 +143,7 @@ extend-safe-fixes = ["ANN204"]
     "TC001",   # type-checking-import: test imports often needed at runtime
 ]
 "**/exercises.py" = ["PLR2004"] # magic-value-comparison: the self-checks compare with known toy results
-"**/gpu.py" = ["S310"] # suspicious-url-open-usage: the only URL is the local model server from config.py
-"scripts/serve_d3.py" = ["S606"] # start-process-with-no-shell: the script hands over to the fixed server command
+"scripts/serve_model.py" = ["S606"] # start-process-with-no-shell: the script hands over to the fixed server command
 # Teaching code: toy values are fine, the cells keep the loaded models in globals for later cells, the GPU
 # functions import the optional `transformers` when they run, and the install cell runs pip.
 # `zip(edges[:-1], edges[1:])` is the textbook form in the ECE solution.

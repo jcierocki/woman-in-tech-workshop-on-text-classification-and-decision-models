@@ -13,9 +13,20 @@ dev-gpu: uv-check
 	@test -d .venv || uv venv --prompt text-classification-workshop
 	uv sync --locked --extra gpu
 
+## Like `dev-gpu`, plus mlx-lm, to run Qwen3.5 inside the notebook kernel on an Apple Silicon Mac (`MAC_LLM`).
+dev-mlx: uv-check
+	@test -d .venv || uv venv --prompt text-classification-workshop
+	uv sync --locked --extra gpu --extra mlx
+
 ## Apple Silicon only: start the vllm-metal server with the D3 decision model for the notebook. Stop it with Ctrl+C.
 serve-d3: uv-check
-	uv run python scripts/serve_d3.py
+	uv run python scripts/serve_model.py d3
+
+## Apple Silicon only: start the vllm-metal server with Qwen3.5-4B. QWEN_BUILD=mxfp4 needs 2 GB less memory
+## (for a Mac with 18 GB or less) and loses about 6 points of routing accuracy. Stop it with Ctrl+C.
+QWEN_BUILD ?= mxfp8
+serve-qwen: uv-check
+	uv run python scripts/serve_model.py qwen --qwen-build $(QWEN_BUILD)
 
 ## Run linter + formatter on the code and the notebooks. Safe fixes are applied. Unsafe ones are printed to console.
 stylecheck:
@@ -44,4 +55,4 @@ notebooks:
 notebooks-check:
 	uv run python scripts/make_participant_notebook.py --check
 
-.PHONY: uv-check dev dev-gpu serve-d3 stylecheck typecheck test test-slow notebooks notebooks-check
+.PHONY: uv-check dev dev-gpu dev-mlx serve-d3 serve-qwen stylecheck typecheck test test-slow notebooks notebooks-check

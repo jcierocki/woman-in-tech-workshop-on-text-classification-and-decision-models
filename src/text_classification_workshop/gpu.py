@@ -5,21 +5,32 @@ torch is optional: without a GPU nothing runs live.
 
 import gc
 import importlib
+import importlib.util
 import json
 import os
 import platform
+import sys
 import threading
 import time
 import traceback
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Sequence
+from enum import StrEnum, auto
 from typing import Any
 
 import numpy as np
 from huggingface_hub import snapshot_download
 
-from text_classification_workshop.config import ENCODER_REPO, EXPECTED_ENV, KAI_REPO, LIMITS, MODEL_REVISIONS
+from text_classification_workshop.config import (
+    ENCODER_REPO,
+    EXPECTED_ENV,
+    KAI_REPO,
+    LIMITS,
+    MODEL_REVISIONS,
+    MODEL_SERVER_URL,
+    QWEN_MLX_BUILDS,
+    QWEN_SERVED_NAME,
+)
+from text_classification_workshop.model_server import resolve_server_run_mode
 
 # torch reads it at import time: an operator that MPS does not have then runs on the CPU instead of failing.
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
@@ -32,21 +43,28 @@ except ImportError:  # local CPU-only setup without the `gpu` extra
 RUN_MODE_ENV_VAR = "WORKSHOP_RUN_MODE"
 
 
-def _detect_device() -> str | None:
+class DeviceType(StrEnum):
+    CUDA = auto()
+    MPS = auto()
+    OTHER = auto()
+
+
+def _detect_device() -> DeviceType | None:
     if torch is None:
         return None
     if torch.cuda.is_available():
-        return "cuda"
+        return DeviceType.CUDA
     if torch.backends.mps.is_available():
-        return "mps"
-    return None
+        return DeviceType.MPS
+
+    return DeviceType.OTHER
 
 
 DEVICE = _detect_device()
-_CUDA = torch.cuda if torch is not None and DEVICE == "cuda" else None
-_MPS = torch.mps if torch is not None and DEVICE == "mps" else None
+_CUDA = torch.cuda if torch is not None and DEVICE == DeviceType.CUDA else None
+_MPS = torch.mps if torch is not None and DEVICE == DeviceType.MPS else None
 # A T4 trains in fp16 autocast. On MPS, fp32 is faster and needs less memory than fp16 or bf16 autocast (measured).
-USE_MIXED_PRECISION = DEVICE == "cuda"
+USE_MIXED_PRECISION = DEVICE == DeviceType.CUDA
 # The MPS allocator keeps a buffer for every batch shape, so long inputs with many lengths fill the memory. For them,
 # three settings bound it (measured on spam, max_len 512, batch 16: 16 GB -> 5.4 GB at about the same speed):
 # micro-batches with gradient accumulation, padding to length buckets, and clearing the cache after a micro-batch.
@@ -73,35 +91,20 @@ def resolve_run_mode(requested: str) -> str:
     return requested
 
 
-def resolve_local_llm_run_mode(run_mode: str) -> str:
-    """The run mode of the local chat LLM steps: they run only on CUDA, so on MPS they are skipped."""
-    if run_mode != "results" and DEVICE != "cuda":
-        print("Apple Silicon: the local Qwen3.5 steps are not run here (memory). See the reference rows.")
+def resolve_llm_run_mode(run_mode: str, mac_llm: str) -> str:
+    """The run mode of the chat LLM steps. CUDA: the model runs in the kernel. Apple Silicon: `mac_llm` is "server"
+    (vllm-metal, `make serve-qwen`) or the name of an MLX build that runs in the kernel with mlx-lm."""
+    if mac_llm != "server" and mac_llm not in QWEN_MLX_BUILDS:
+        raise ValueError(f"MAC_LLM must be 'server' or one of {list(QWEN_MLX_BUILDS)}")
+    if run_mode == "results" or DEVICE == "cuda":
+        return run_mode
+    if mac_llm == "server":
+        hint = "On an Apple Silicon Mac, stop the other model server and run `make serve-qwen` first."
+        return resolve_server_run_mode(run_mode, MODEL_SERVER_URL, QWEN_SERVED_NAME, hint)
+    if importlib.util.find_spec("mlx_lm") is None:
+        print("mlx-lm is not installed: the Qwen3.5 steps are skipped. Run `make dev-mlx` first.")
         return "results"
     return run_mode
-
-
-def resolve_server_run_mode(run_mode: str, server_url: str, start_hint: str) -> str:
-    """The run mode of a step that needs a local model server: "results" when the server does not answer."""
-    if run_mode == "results":
-        return run_mode
-    try:
-        with urllib.request.urlopen(f"{server_url}/health", timeout=2):
-            return run_mode
-    except (urllib.error.URLError, OSError):
-        print(f"no model server at {server_url}: this step is skipped. {start_hint}")
-        return "results"
-
-
-def post_json(url: str, payload: dict[str, Any], timeout_s: float = 120) -> dict[str, Any]:
-    request = urllib.request.Request(
-        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout_s) as response:
-            return json.loads(response.read())
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"HTTP {e.code} from {url}: {e.read().decode()[:300]}") from e
 
 
 def run_gpu_step[**P, T](run_mode: str, name: str, step: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T | None:
@@ -168,6 +171,8 @@ def _get_version(module_name: str) -> str | None:
 
 def free_gpu_memory() -> None:
     gc.collect()
+    if "mlx.core" in sys.modules:  # only when the mlx-lm fallback loaded a model in this kernel
+        sys.modules["mlx.core"].clear_cache()
     if _CUDA is not None:
         _CUDA.empty_cache()
     elif _MPS is not None:

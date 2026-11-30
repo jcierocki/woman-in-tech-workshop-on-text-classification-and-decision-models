@@ -18,7 +18,9 @@
 - A GPU step runs through `run_gpu_step(RUN_MODE, name, function, *args, **kwargs)`: it is skipped in "results" mode, and a failure does not stop "Run all".
 - The GPU code must run on both devices: CUDA (Colab T4) and MPS (Apple Silicon). Use `DEVICE`, `USE_MIXED_PRECISION`, `get_micro_batch_size(...)` and `get_padding_bucket(...)` from `gpu.py`. Never write `"cuda"` or `.cuda()` in a cell.
 - A change for MPS must leave the CUDA path numerically identical, because the reference results are T4 runs.
-- A model that runs in a separate local server (D3 in `vllm-metal`) is called over HTTP with `post_json`. Its step uses `resolve_server_run_mode(...)`, so it is skipped when the server is not running.
+- A model that runs in a separate local server (D3 and Qwen3.5 in `vllm-metal`) is called over HTTP with `post_json` from `model_server.py`. Its step uses `resolve_server_run_mode(...)`, so it is skipped when the server does not serve that model. All servers share `MODEL_SERVER_PORT`, so that only one runs at a time.
+- `mlx` and `mlx-lm` exist only on Apple Silicon (`mlx` extra). Only `mlx_llm.py` imports them, at module level, so that the type checker sees their types. Import `mlx_llm` itself only inside a code path that runs on Apple Silicon (the notebook does it in `load_llm`).
+- `mlx` is typed, `mlx-lm` only in part: use `typing.cast()` for the untyped calls (tokenizer methods, calling the model), not `Any`.
 - Commit notebooks without outputs. `make notebooks` clears the tutor notebook and regenerates the participant notebook.
 - The data builders, seeds and the test-set md5 values must stay identical to the reference runs. If a change alters them, update `EXPECTED_TEST_MD5` and `resources/reference_results.csv` together, after a new measured Colab run.
 

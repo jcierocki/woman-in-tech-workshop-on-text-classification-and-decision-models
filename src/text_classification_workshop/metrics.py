@@ -6,7 +6,7 @@ import numpy as np
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:
-    shifted = logits - logits.max(axis=-1, keepdims=True)  # avoids overflow in exp
+    shifted: np.ndarray = logits - logits.max(axis=-1, keepdims=True)  # avoids overflow in exp
     exp = np.exp(shifted)
     return exp / exp.sum(axis=-1, keepdims=True)
 
@@ -14,7 +14,7 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 def expected_calibration_error(probs: np.ndarray, y: np.ndarray, n_bins: int = 15) -> float:
     """Gap between confidence and accuracy, averaged over equal-width confidence bins (lo, hi]."""
     confidence = probs.max(1)
-    correct = (probs.argmax(1) == y).astype(float)
+    correct: np.ndarray = (probs.argmax(1) == y).astype(float)
     error = 0.0
     for low, high in itertools.pairwise(np.linspace(0, 1, n_bins + 1)):
         in_bin = (confidence > low) & (confidence <= high)

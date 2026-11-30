@@ -37,13 +37,23 @@ The notebook also runs the models on an Apple Silicon Mac, on the `mps` device o
 
 1. Run `make dev-gpu` (see "Develop locally" below).
 2. Open a notebook with the `.venv` kernel and run the cells in order.
-3. Optional, for the D3 step of section 5: install [vllm-metal](https://github.com/vllm-project/vllm-metal), run `make serve-d3` in a terminal before the D3 cell, and stop it with Ctrl+C after the cell.
+3. For the D3 step of section 5 and the Qwen3.5 step of section 6, install [vllm-metal](https://github.com/vllm-project/vllm-metal). The notebook calls a local model server for these two steps:
+   - Before the D3 cell: run `make serve-d3` in a terminal. Stop it with Ctrl+C after the cell.
+   - Before the Qwen3.5 cell: run `make serve-qwen`. Stop it with Ctrl+C after the cell.
+   - Both servers use the same port, so only one runs at a time. Without a server, the step prints a note and is skipped.
+
+Qwen3.5 options on a Mac:
+
+- `make serve-qwen` serves the MXFP8 build of Qwen3.5-4B (about 8 GB for the server).
+- `make serve-qwen QWEN_BUILD=mxfp4` serves the MXFP4 build, for a Mac with 18 GB of memory or less. It needs about 2 GB less and loses about 6 points of routing accuracy.
+- To use the least memory, run the model inside the notebook kernel instead: `make dev-mlx`, then set `MAC_LLM = "mxfp8"` or `"mxfp4"` in the first code cell. This needs about 3 GB less than the server, but routing is about 6 times slower, because the kernel path has no prompt cache.
 
 What differs from the Colab T4 run:
 
 - ModernBERT trains in fp32. For long inputs (spam) it uses micro-batches with gradient accumulation, to keep the memory low.
-- The local Qwen3.5 steps (section 6 and E5) are skipped. The scoreboard shows the reference rows instead.
+- Qwen3.5-4B runs as a quantized MLX build (in the vllm-metal server, or in the kernel with mlx-lm), not as the fp16 `transformers` model. E5 (the other Qwen3.5 size) is skipped.
 - D3 nano is an extra zero-shot decision model. It runs only when its server is up, so on Colab it is skipped.
+- The Qwen3.5 server reuses the shared start of the prompts from its cache, so its latency is not comparable with the T4 row.
 - The scoreboard compares the live rows with the T4 reference rows. Accuracy is comparable. Latency is not.
 
 Measured on an M5 Pro (24 GB), `RUN_MODE = "full"`, full test sets:
@@ -65,7 +75,9 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and GNU M
 ```sh
 make dev              # create .venv and install the package and the dev tools (CPU only)
 make dev-gpu          # optional: also torch and transformers, to run the GPU parts locally (CUDA or Apple Silicon)
+make dev-mlx          # Apple Silicon only: like dev-gpu, plus mlx-lm to run Qwen3.5 inside the notebook kernel
 make serve-d3         # Apple Silicon only: start the vllm-metal server with the D3 decision model
+make serve-qwen       # Apple Silicon only: start the vllm-metal server with Qwen3.5-4B (QWEN_BUILD=mxfp4 for less memory)
 make stylecheck       # format and lint the code, lint the notebooks and the Markdown
 make typecheck        # ty
 make test             # fast tests
@@ -89,10 +101,12 @@ src/text_classification_workshop/
   exercises.py              # the reference fallback of the TODOs and their self-checks
   solutions.py              # reference answers, used only when a TODO is not done
   scoreboard.py             # live results of a session next to the reference results (resources/reference_results.csv)
-  gpu.py                    # run modes, the GPU device (CUDA or MPS), GPU memory, latency, the local model server
+  gpu.py                    # run modes, the GPU device (CUDA or MPS), GPU memory, latency
+  model_server.py           # HTTP calls to the local vllm-metal server (Apple Silicon)
+  mlx_llm.py                # Qwen3.5 inside the notebook kernel with mlx-lm (Apple Silicon, low-memory fallback)
   plots.py  reports.py      # figures, and the tables and summaries of each section
 scripts/make_participant_notebook.py
-scripts/serve_d3.py         # starts the D3 server (`make serve-d3`)
+scripts/serve_model.py      # starts the vllm-metal server (`make serve-d3`, `make serve-qwen`)
 tests/
 docs/tutor_guide.md         # timings, run modes, dry-run checklist
 ```

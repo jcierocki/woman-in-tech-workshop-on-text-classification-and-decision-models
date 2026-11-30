@@ -27,8 +27,10 @@ The environment variable `WORKSHOP_RUN_MODE` overrides the value in the notebook
 On an Apple Silicon Mac (`mps` device), three things differ from the T4:
 
 - ModernBERT trains in fp32. The T4 uses fp16 autocast. For long inputs (spam, `max_len=512`) it also uses micro-batches of 2 with gradient accumulation, to keep the memory low.
-- The local Qwen3.5 steps (section 6 and E5) are skipped to save memory.
 - The optional D3 step in section 5 runs when the D3 server is up (`make serve-d3`). On Colab it is skipped.
+- Qwen3.5 in section 6 runs as a quantized MLX build of the 4B model, in every run mode. By default it runs in the vllm-metal server (`make serve-qwen`, or `make serve-qwen QWEN_BUILD=mxfp4` for a Mac with 18 GB or less). With `MAC_LLM = "mxfp8"` or `"mxfp4"` in the first code cell, it runs inside the kernel with mlx-lm (`make dev-mlx`): less memory, slower.
+- Both servers use one port, so only one runs at a time. Tell the participants to stop the D3 server before they start the Qwen3.5 server, and to stop the Qwen3.5 server after section 6.
+- E5 (the other Qwen3.5 size) is skipped.
 
 ## Before the workshop (dry run)
 

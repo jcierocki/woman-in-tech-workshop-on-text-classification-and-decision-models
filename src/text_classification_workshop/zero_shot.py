@@ -3,6 +3,7 @@
 import re
 import time
 from collections.abc import Callable, Sequence
+from typing import Protocol
 
 import numpy as np
 
@@ -10,6 +11,14 @@ from text_classification_workshop.data import Option, Task
 from text_classification_workshop.metrics import softmax
 
 type ZeroShotClassifier = Callable[[Sequence[str], list[Option], str], np.ndarray]
+
+
+class ChatClassifier(Protocol):
+    """A chat LLM used as a classifier. The notebook has one per backend: transformers, vllm-metal server, mlx-lm."""
+
+    name: str
+
+    def predict_proba(self, states: Sequence[str], options: list[Option], question: str) -> np.ndarray: ...
 
 
 def predict_canonical(

@@ -11,8 +11,17 @@ KAI_REPO = "vllm-sr/Decision-2.0-Kai-0.6B"
 # with the same accuracy on both test sets (measured on an M5 Pro). It runs in a vllm-metal server: `make serve-d3`.
 D3_REPO = "Jundot/d3-nano-oQ8e"
 D3_SERVED_NAME = "d3"
-D3_SERVER_PORT = 8011
-D3_SERVER_URL = f"http://127.0.0.1:{D3_SERVER_PORT}"
+# Apple Silicon: MLX builds of Qwen3.5-4B, already quantized. `make serve-qwen` serves one with vllm-metal.
+# Measured on an M5 Pro: mxfp8 = routing accuracy 0.758 at 5.7 GB of weights and activations (the T4 run: 0.752),
+# mxfp4 = 0.700 at 3.7 GB, for a Mac with 18 GB of memory or less.
+QWEN_MLX_BUILDS = {"mxfp8": "mlx-community/Qwen3.5-4B-mxfp8", "mxfp4": "mlx-community/Qwen3.5-4B-mxfp4"}
+QWEN_MLX_DEFAULT_BUILD = "mxfp8"
+QWEN_SERVED_NAME = "qwen"
+QWEN_SERVER_MAX_TOKENS = 4096
+QWEN_SERVER_TOP_LOGPROBS = 32  # routing has 21 option letters; the API default is at most 20 tokens
+# One port for both model servers: only one of them can run at a time, so their memory never adds up.
+MODEL_SERVER_PORT = 8011
+MODEL_SERVER_URL = f"http://127.0.0.1:{MODEL_SERVER_PORT}"
 D3_MAX_TOKENS = 2048  # the limit of vllm-metal for one D3 request; our longest request has 1,194 tokens
 ENCODER_REPO = "answerdotai/ModernBERT-base"
 SPAM_DATASET = "SetFit/enron_spam"
@@ -22,6 +31,8 @@ BANKING77_DATASET = "PolyAI/banking77"
 MODEL_REVISIONS = {
     KAI_REPO: "cc7f30cda9e7c7b28c5f71ef33f01e09385f1c4b",
     D3_REPO: "955a0bd8fd56381a7418bd220afd6dac5c0845d3",
+    QWEN_MLX_BUILDS["mxfp8"]: "a34dd69c7f165c0db75d71061e1bd8f4aeb9eead",
+    QWEN_MLX_BUILDS["mxfp4"]: "8e9cb97ec8ee0f6a04021220b7a6b5845353df56",
     ENCODER_REPO: "8949b909ec900327062f0ebf497f51aef5e6f0c8",
     "Qwen/Qwen3.5-4B": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
     "Qwen/Qwen3.5-2B": "15852e8c16360a2fea060d615a32b45270f8a8fc",

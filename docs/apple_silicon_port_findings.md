@@ -25,7 +25,7 @@ This file records what was measured when the workshop notebook was ported from a
 - All model steps together: about 18 minutes.
 - Peak memory of the notebook kernel: 9.3 GB. The D3 server adds about 5 GB while it runs.
 - Swap use did not grow during the run.
-- The local Qwen3.5 steps do not run on the Mac.
+- This run was made before Qwen3.5 was added to the Mac path. Section 8 has the Qwen3.5 results.
 
 Batch-1 latency (p50) on the Mac against the T4 reference:
 
@@ -129,9 +129,56 @@ A colleague provided the data splits, result tables and research code of the T4 
 - The package marks ModernBERT and Kai as "unverified off CUDA". Sections 2-4 above close this gap.
 - The package contains the exact data splits. They can remove the known spam md5 difference outside Colab.
 
-## 8. Not done
+## 8. Qwen3.5-4B in MXFP4 and MXFP8
 
-- Qwen3.5-4B in MXFP4 (`mlx-community/Qwen3.5-4B-mxfp4`, 2.9 GB) was not measured.
+### 8.1 Builds, measured with mlx-lm in one process
+
+This is a measurement with `mlx-lm` 0.32 (the engine inside `vllm-metal`), in one process, with the same prompts as the notebook (reference prompt, thinking off). It reads the next-token logits of the option letters, one item per forward pass, on the full test sets.
+
+| Build | Spam accuracy (400) | Routing accuracy (500) | p50 spam / routing | Time for both sets | Peak MLX memory |
+|---|---|---|---|---|---|
+| `mlx-community/Qwen3.5-4B-mxfp4` | 0.930 | 0.700 | 122 / 406 ms | 4.9 min | 3.7 GB |
+| `mlx-community/Qwen3.5-4B-mxfp8` | 0.897 | 0.758 | 138 / 444 ms | 5.1 min | 5.7 GB |
+| `Qwen/Qwen3.5-4B`, fp16 on the T4 (reference) | 0.850 | 0.752 | 230 / 810 ms per item in batches of 4 | about 11 min | 8.5 GB |
+
+- Both builds fit the memory and the 15-minute limit.
+- MXFP8 reproduces the T4 routing accuracy (0.758 against 0.752). MXFP4 loses about 6 points on routing (0.700).
+- On spam, both builds score higher than the T4 run. The spam test set has only 40 spam emails, so these differences are within the noise.
+- On routing, D3 nano (0.822 at 3.9 GB, 165 ms) is better than both Qwen builds.
+- System swap use grew by about 1 GB during this measurement (3.7 GB to 4.7 GB). The 4.5 GB download of the MXFP8 weights ran at the same time, so the cause is not clear.
+
+### 8.2 Two ways to run it: vllm-metal server or mlx-lm in the kernel
+
+MXFP8 build, first 100 items per task:
+
+| Path | Routing accuracy | p50 routing | p50 spam | Memory |
+|---|---|---|---|---|
+| `mlx-lm` in the notebook kernel | 0.758 (full set) | 444 ms | 138 ms | 5.7 GB |
+| `vllm-metal` server | 0.760 | 68 ms | 134 ms | 7.1 GB engine (7.8 GB peak) plus about 1.1 GB API server |
+
+- The server is about 6 times faster on routing because of its prefix cache. All routing prompts share their first 4,733 characters (the question and the 21 options, 98% of a median prompt), so the server computes only the end of each prompt. Spam prompts share 33%, so the server is not faster there. The server log showed a prefix-cache hit rate of up to 65%.
+- The gain depends on the prompt order: the options must come before the item text.
+- The server returns at most 20 token log-probabilities by default, and routing has 21 option letters. `scripts/serve_model.py` sets `--max-logprobs 32`. In 200 test requests no letter was missing.
+- With `structured_outputs: {"choice": [...]}` the server masks the output to the letters and the returned log-probabilities sum to 1.0. Without it the letters hold 0.9998 of the probability. The notebook does not use the constraint: the participants' `letter_probs` (TODO 6.2) does the masking and the re-normalization, as on the T4.
+
+Decision: the server is the default on a Mac (`make serve-qwen`, MXFP8). `make serve-qwen QWEN_BUILD=mxfp4` is for a Mac with 18 GB of memory or less. `MAC_LLM = "mxfp8"` or `"mxfp4"` in the notebook runs the model inside the kernel with `mlx-lm` (`MlxLLM` in `mlx_llm.py`), for the lowest memory.
+
+The D3 server and the Qwen3.5 server use the same port, so only one of them can run at a time.
+
+### 8.3 Qwen3.5 in the notebook (`RUN_MODE = "full"`, MXFP8, server)
+
+| Step | Time | Accuracy on the Mac | T4 accuracy (fp16) |
+|---|---|---|---|
+| Qwen3.5-4B, both test sets and the reversed-order probe | 106 s | spam 0.905, routing 0.758 | spam 0.850, routing 0.752 |
+
+- Order-flip rate on routing: 0.18 (T4: 0.19).
+- Kernel peak in this run: 9.3 GB. The D3 step was skipped in this run, because the Qwen3.5 server held the port.
+- `MlxLLM` with the MXFP4 build, first 100 items: spam 0.910, routing 0.680, 0.16 s and 0.44 s per item, 3.7 GB peak. The memory is free again after `release_models`.
+
+## 9. Not done
+
+- No single notebook run had both the D3 step and the Qwen3.5 step live. Each was live in its own full run.
+- E5 (the other Qwen3.5 size) does not run on the Mac.
 - No Colab T4 run was made after the changes. The CUDA path is written to give the same numbers, but only a T4 run confirms it.
 - D3 has no Colab path and no T4 reference rows.
 - All Mac numbers come from one run and one seed.
