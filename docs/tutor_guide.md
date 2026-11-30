@@ -20,7 +20,15 @@ Set `RUN_MODE` in the second code cell. The limits of each mode are in `LIMITS` 
 
 - `"full"` (default on a T4): everything runs live.
 - `"subset"`: fewer test items and Qwen3.5-2B, for a slow or small GPU.
-- `"results"`: no model runs; the scoreboard uses the static reference results. The notebook selects it by itself when there is no CUDA GPU.
+- `"results"`: no model runs; the scoreboard uses the static reference results. The notebook selects it by itself when there is no GPU (no CUDA GPU and no Apple Silicon Mac).
+
+The environment variable `WORKSHOP_RUN_MODE` overrides the value in the notebook. The slow tests use it to force `"results"`.
+
+On an Apple Silicon Mac (`mps` device), three things differ from the T4:
+
+- ModernBERT trains in fp32. The T4 uses fp16 autocast. For long inputs (spam, `max_len=512`) it also uses micro-batches of 2 with gradient accumulation, to keep the memory low.
+- The local Qwen3.5 steps (section 6 and E5) are skipped to save memory.
+- The optional D3 step in section 5 runs when the D3 server is up (`make serve-d3`). On Colab it is skipped.
 
 ## Before the workshop (dry run)
 

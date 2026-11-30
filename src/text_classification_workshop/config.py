@@ -7,6 +7,13 @@ import numpy as np
 LLM_NAME = "Qwen/Qwen3.5-4B"  # measured on a free T4: 8.5 GB allocated / 13.3 GB reserved, ~0.8 s per routing item
 LLM_FALLBACK = "Qwen/Qwen3.5-2B"  # tried if LLM_NAME fails to load (not prefetched: 4.55 GB more)
 KAI_REPO = "vllm-sr/Decision-2.0-Kai-0.6B"
+# Decision 3.0 nano (2.2B), an MLX 8-bit build of vllm-sr/d3-nano: 3.9 GB in the server instead of 5.3 GB (BF16),
+# with the same accuracy on both test sets (measured on an M5 Pro). It runs in a vllm-metal server: `make serve-d3`.
+D3_REPO = "Jundot/d3-nano-oQ8e"
+D3_SERVED_NAME = "d3"
+D3_SERVER_PORT = 8011
+D3_SERVER_URL = f"http://127.0.0.1:{D3_SERVER_PORT}"
+D3_MAX_TOKENS = 2048  # the limit of vllm-metal for one D3 request; our longest request has 1,194 tokens
 ENCODER_REPO = "answerdotai/ModernBERT-base"
 SPAM_DATASET = "SetFit/enron_spam"
 BANKING77_DATASET = "PolyAI/banking77"
@@ -14,6 +21,7 @@ BANKING77_DATASET = "PolyAI/banking77"
 # Commit SHAs of the Hugging Face repositories. Kai runs remote code (`trust_remote_code=True`), so it must be pinned.
 MODEL_REVISIONS = {
     KAI_REPO: "cc7f30cda9e7c7b28c5f71ef33f01e09385f1c4b",
+    D3_REPO: "955a0bd8fd56381a7418bd220afd6dac5c0845d3",
     ENCODER_REPO: "8949b909ec900327062f0ebf497f51aef5e6f0c8",
     "Qwen/Qwen3.5-4B": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
     "Qwen/Qwen3.5-2B": "15852e8c16360a2fea060d615a32b45270f8a8fc",

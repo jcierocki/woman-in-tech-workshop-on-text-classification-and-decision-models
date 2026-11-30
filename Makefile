@@ -7,10 +7,15 @@ dev: uv-check
 	@test -d .venv || uv venv --prompt text-classification-workshop
 	uv sync --locked
 
-## Like `dev`, plus torch and transformers to run the GPU parts of the notebook locally (large download).
+## Like `dev`, plus torch and transformers to run the GPU parts of the notebook locally: a CUDA GPU or an
+## Apple Silicon Mac (large download).
 dev-gpu: uv-check
 	@test -d .venv || uv venv --prompt text-classification-workshop
 	uv sync --locked --extra gpu
+
+## Apple Silicon only: start the vllm-metal server with the D3 decision model for the notebook. Stop it with Ctrl+C.
+serve-d3: uv-check
+	uv run python scripts/serve_d3.py
 
 ## Run linter + formatter on the code and the notebooks. Safe fixes are applied. Unsafe ones are printed to console.
 stylecheck:
@@ -39,4 +44,4 @@ notebooks:
 notebooks-check:
 	uv run python scripts/make_participant_notebook.py --check
 
-.PHONY: uv-check dev dev-gpu stylecheck typecheck test test-slow notebooks notebooks-check
+.PHONY: uv-check dev dev-gpu serve-d3 stylecheck typecheck test test-slow notebooks notebooks-check

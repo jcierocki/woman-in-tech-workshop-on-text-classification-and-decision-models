@@ -16,6 +16,7 @@ from text_classification_workshop.metrics import expected_calibration_error, sel
 type Row = dict[str, float | int | str | None]
 
 KAI_ZERO_SHOT = "Kai 0.6B (zero-shot)"
+D3_ZERO_SHOT = "D3 nano 2.2B (zero-shot)"  # live rows only: it has no T4 reference run yet
 LAYA_ZERO_SHOT = "Laya 421M (zero-shot)"
 _SAME_ACCURACY_TOLERANCE = 5e-4  # the reference accuracies are rounded to 3 decimals
 DEFAULT_COLUMNS = (

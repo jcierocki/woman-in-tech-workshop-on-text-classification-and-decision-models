@@ -1,0 +1,137 @@
+# Apple Silicon port: measurements and decisions
+
+This file records what was measured when the workshop notebook was ported from a Colab T4 GPU to an Apple Silicon Mac, and why each setting was chosen.
+
+- Date: 2026-11-30.
+- Machine: MacBook Pro, M5 Pro, 24 GB of unified memory, macOS 26.7.
+- Libraries: Python 3.13, `torch` 2.15.0 (MPS, the PyTorch GPU backend on a Mac), `transformers` 5.24.0, `vllm` 0.34.0 with the `vllm-metal` 0.34.0 plugin (MLX 0.32.4).
+- Tasks: spam (400 test emails, `max_len=512`) and routing (500 test messages, 21 options, `max_len=64`).
+- Goals, in this order: low memory, then speed. Limits: each experiment under 15 minutes, all experiments within 50-60 minutes, no swap.
+
+"MPS driver memory" below is `torch.mps.driver_allocated_memory()`. It includes the buffers that the allocator keeps in its cache.
+
+## 1. Final result: the full notebook on the Mac
+
+`RUN_MODE = "full"`, full test sets, one run.
+
+| Step | Time | Accuracy on the Mac | T4 reference accuracy |
+|---|---|---|---|
+| ModernBERT label curve, routing (k = 8 / 16 / 32 / 64 / 150) | 26 / 39 / 60 / 84 / 128 s | 0.578 / 0.716 / 0.804 / 0.826 / 0.876 | 0.866 at k=150 |
+| ModernBERT on spam | 228 s | 0.925 | 0.930 |
+| Kai, both test sets and 300 validation items | 280 s | spam 0.848, routing 0.722 | spam 0.855, routing 0.720 |
+| Kai, two robustness probes | 38 s and 31 s | - | - |
+| D3 nano, both test sets | 108 s | spam 0.805, routing 0.822 | not measured |
+
+- All model steps together: about 18 minutes.
+- Peak memory of the notebook kernel: 9.3 GB. The D3 server adds about 5 GB while it runs.
+- Swap use did not grow during the run.
+- The local Qwen3.5 steps do not run on the Mac.
+
+Batch-1 latency (p50) on the Mac against the T4 reference:
+
+| Model | Spam, Mac | Spam, T4 | Routing, Mac | Routing, T4 |
+|---|---|---|---|---|
+| ModernBERT (fine-tuned) | 16.5 ms | 25.0 ms | 7.4 ms | 21.5 ms |
+| Kai 0.6B | 65 ms | 183 ms | 314 ms | 772 ms |
+| D3 nano 2.2B (8-bit) | 55 ms | not measured | 165 ms | not measured |
+
+## 2. ModernBERT: dtype
+
+20 training steps on spam, batch 16, `max_len=512`.
+
+| dtype | Seconds per step | MPS driver memory peak |
+|---|---|---|
+| bf16 autocast | 2.54 | 22.6 GB |
+| fp32 | 1.45 | 17.3 GB |
+
+Decision: fp32 on MPS. bf16 autocast is slower and needs more memory there. The T4 path keeps fp16 autocast with gradient scaling.
+
+## 3. ModernBERT: memory settings on MPS
+
+The MPS allocator keeps a buffer for every batch shape. Spam batches have many different padded lengths, so the cache grows to many times the memory that the model really needs. Three settings bound it:
+
+- micro-batches with gradient accumulation (the effective batch size stays 16),
+- padding to length buckets (`pad_to_multiple_of`), so that only a few batch shapes exist,
+- clearing the cache after each micro-batch (`torch.mps.empty_cache()`).
+
+Spam, fp32, effective batch 16, 20-40 training steps:
+
+| Micro-batch | Padding bucket | Cache clearing | Seconds per step | MPS driver memory peak |
+|---|---|---|---|---|
+| 16 | none | yes | 1.43 | 16.1 GB |
+| 8 | none | yes | 1.38 | 11.8 GB |
+| 4 | none | yes | 1.28 | 8.6 GB |
+| 4 | none | no | 1.13 | 13.2 GB |
+| 4 | 64 | no | 1.15 | 10.0 GB |
+| 4 | 128 | no | 1.25 | 8.8 GB |
+| 4 | 128 | yes | 1.39 | 7.5 GB |
+| 2 | 128 | yes | 1.33 | 5.4 GB |
+| 4 | 512 (fixed length) | yes | 1.60 | 6.5 GB |
+
+Decision for long inputs (`max_len` above 128): micro-batch 2, bucket 128, cache clearing. This is the lowest memory at about the same speed.
+
+The same settings must not be used for short inputs. Routing has `max_len=64`:
+
+| Routing step | Full batches, no cache clearing | Micro-batch 2 with cache clearing |
+|---|---|---|
+| k = 8 / 16 / 32 / 64 / 150 | 26 / 39 / 60 / 84 / 128 s | 82 / 128 / 197 / 296 / 473 s |
+| Label curve in total | 5.6 min | 19.6 min |
+
+Decision: `get_micro_batch_size()` and `get_padding_bucket()` in `gpu.py` switch the settings on only for long inputs on MPS. On CUDA they change nothing, so the T4 path is numerically the same as before.
+
+Whole-notebook kernel peak for the three variants: 14.0 GB (micro-batch 4, no other setting), 6.3 GB (all settings for all inputs, too slow), 9.3 GB (final: settings for long inputs only).
+
+## 4. Kai: device
+
+`vllm-sr/Decision-2.0-Kai-0.6B`, 40 items per task. The accuracy is identical on both devices.
+
+| Device | p50 spam | p50 routing | Memory |
+|---|---|---|---|
+| `mps` | 80 ms | 317 ms | 2.8 GB MPS driver memory |
+| `cpu` (fp32) | 323 ms | 1165 ms | 3.8 GB process peak |
+
+Decision: `device="mps"`. The remote code of Kai accepts it, although its documentation names only CUDA and CPU.
+
+## 5. D3: engine, weights and server memory
+
+D3 (Decision 3.0) is a Qwen3.5 backbone with a readout layer. `vllm-metal` runs it on MLX and serves it at `/v1/systemone`. A `choice` question returns one probability per option, like Kai.
+
+No FP8 or MXFP4 build of a D3 model with 1-4B parameters was found on the Hugging Face Hub. The publisher ships quantized builds only for its 26B models.
+
+Full test sets, server with a 256 MB cache:
+
+| Build | Loads in `vllm-metal` | Spam accuracy | Routing accuracy | p50 spam / routing | Engine memory |
+|---|---|---|---|---|---|
+| `vllm-sr/d3-nano` (BF16, official) | yes | 0.807 | 0.826 | 50 / 156 ms | 5.3 GB |
+| `Jundot/d3-nano-oQ8e` (MLX 8-bit, third party) | yes | 0.805 | 0.822 | 52 / 166 ms | 3.9 GB |
+| `thoddnn/d3-nano-q4` (MLX 4-bit, third party) | no ("No safetensors found") | - | - | - | - |
+
+- The API server process adds about 1.1 GB to the engine memory.
+- The longest request has 1,194 tokens. The limit of `vllm-metal` for D3 is 2,048 tokens.
+- Decision: the 8-bit build is the default (`D3_REPO` in `config.py`, pinned to a commit). It saves 1.4 GB at the same accuracy. To use the official build, change `D3_REPO` and its revision.
+
+Server cache: with the default settings the engine process grew to 17 GB (4.3 GB of weights and a 12 GB cache pool). D3 needs no cache between requests. `scripts/serve_d3.py` therefore sets `--kv-cache-memory-bytes` to 256 MB and `--max-num-seqs 1`. Speed and accuracy did not change.
+
+## 6. Quantized formats on MLX
+
+Read from the installed `mlx-lm` and `vllm-metal` code, not measured:
+
+- MXFP4, MXFP8, NVFP4 and AWQ weights stay packed in memory.
+- FP8 with 32x32 blocks and power-of-two scales is loaded as MXFP8 and stays packed.
+- Qwen-style FP8 (128x128 blocks) is converted to bf16 at load time. It saves disk space, not memory.
+
+## 7. Notes from the colleague's control package
+
+A colleague provided the data splits, result tables and research code of the T4 runs. Points that matter for the Mac path:
+
+- Qwen3.5-4B is measured on the T4: routing accuracy 0.752, spam accuracy 0.850. The two `Qwen3.5 (zero-shot)` rows of `reference_results.csv` are still placeholders.
+- Laya (421M) was fine-tuned and evaluated on a Mac (MPS, fp32). Zero-shot, it is the best spam model (0.968) and a poor router (0.288). It is not in the notebook code.
+- The package marks ModernBERT and Kai as "unverified off CUDA". Sections 2-4 above close this gap.
+- The package contains the exact data splits. They can remove the known spam md5 difference outside Colab.
+
+## 8. Not done
+
+- Qwen3.5-4B in MXFP4 (`mlx-community/Qwen3.5-4B-mxfp4`, 2.9 GB) was not measured.
+- No Colab T4 run was made after the changes. The CUDA path is written to give the same numbers, but only a T4 run confirms it.
+- D3 has no Colab path and no T4 reference rows.
+- All Mac numbers come from one run and one seed.

@@ -19,6 +19,7 @@ from text_classification_workshop.exercises import print_check_result, value_or_
 from text_classification_workshop.metrics import apply_temperature, expected_calibration_error, fit_temperature
 from text_classification_workshop.plots import plot_reliability, plot_threshold_costs
 from text_classification_workshop.scoreboard import (
+    D3_ZERO_SHOT,
     KAI_ZERO_SHOT,
     LAYA_ZERO_SHOT,
     Scoreboard,
@@ -139,6 +140,17 @@ def show_kai(kai_run: Mapping[str, Any], tasks: Mapping[str, Task], board: Score
         columns=["task", "model", "n_train", "n", "acc", "macro_f1", "p50_ms", "source"],
         with_reference=True,
         models=["Kai", "Laya"],
+    )
+
+
+def show_d3(d3_run: Mapping[str, Any], tasks: Mapping[str, Task], board: Scoreboard) -> None:
+    for task_name in ("spam", "route"):
+        if task_name in d3_run:
+            board.add(tasks[task_name], D3_ZERO_SHOT, d3_run[task_name]["probs"], 0, p50_ms=d3_run[task_name]["p50_ms"])
+    board.show(
+        columns=["task", "model", "n_train", "n", "acc", "macro_f1", "p50_ms", "source"],
+        with_reference=True,
+        models=["Kai", "D3", "Laya"],
     )
 
 

@@ -139,6 +139,7 @@ extend-safe-fixes = ["ANN204"]
 ]
 "**/exercises.py" = ["PLR2004"] # magic-value-comparison: the self-checks compare with known toy results
 "**/gpu.py" = ["S310"] # suspicious-url-open-usage: the only URL is the local model server from config.py
+"scripts/serve_d3.py" = ["S606"] # start-process-with-no-shell: the script hands over to the fixed server command
 # Teaching code: toy values are fine, the cells keep the loaded models in globals for later cells, the GPU
 # functions import the optional `transformers` when they run, and the install cell runs pip.
 # `zip(edges[:-1], edges[1:])` is the textbook form in the ECE solution.

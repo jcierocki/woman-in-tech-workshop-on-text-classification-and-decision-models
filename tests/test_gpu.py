@@ -4,8 +4,10 @@ from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from serve_d3 import build_server_command
 
 from text_classification_workshop import gpu
+from text_classification_workshop.config import D3_REPO, MODEL_REVISIONS
 
 
 class _DecisionServerHandler(BaseHTTPRequestHandler):
@@ -92,6 +94,13 @@ def test_post_json_sends_the_payload_and_returns_the_decoded_answer(decision_ser
 def test_post_json_reports_the_http_error_body(decision_server_url: str) -> None:
     with pytest.raises(RuntimeError, match=r"HTTP 400 .* bad request body"):
         gpu.post_json(f"{decision_server_url}/v1/systemone", {"fail": True})
+
+
+def test_d3_server_command_pins_the_model_revision() -> None:
+    command = build_server_command()
+
+    assert command[:3] == ["vllm", "serve", D3_REPO]
+    assert command[command.index("--revision") + 1] == MODEL_REVISIONS[D3_REPO]
 
 
 @pytest.mark.parametrize(("device", "max_len", "expected"), [("mps", 512, 128), ("mps", 64, None), ("cuda", 512, None)])

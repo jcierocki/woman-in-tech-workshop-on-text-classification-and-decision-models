@@ -16,6 +16,9 @@
 - A function TODO has a decorator: `@with_reference_fallback("3.1", reference_macro_f1, check=check_macro_f1)`. It runs the self-check when the cell runs, and later calls fall back to the reference answer if the function is not done. The reference answer has the same signature (parameter names and types) as the participant's function. Value TODOs use `value_or_placeholder(...)` where the value is used.
 - Every function in the notebook has type annotations (ruff enforces them). The transformers types (`PreTrainedModel`, `PreTrainedTokenizerBase`, `BatchEncoding`) are `None` on a CPU-only setup, so use only them, not `torch.*`, in the annotations of the GPU functions.
 - A GPU step runs through `run_gpu_step(RUN_MODE, name, function, *args, **kwargs)`: it is skipped in "results" mode, and a failure does not stop "Run all".
+- The GPU code must run on both devices: CUDA (Colab T4) and MPS (Apple Silicon). Use `DEVICE`, `USE_MIXED_PRECISION`, `get_micro_batch_size(...)` and `get_padding_bucket(...)` from `gpu.py`. Never write `"cuda"` or `.cuda()` in a cell.
+- A change for MPS must leave the CUDA path numerically identical, because the reference results are T4 runs.
+- A model that runs in a separate local server (D3 in `vllm-metal`) is called over HTTP with `post_json`. Its step uses `resolve_server_run_mode(...)`, so it is skipped when the server is not running.
 - Commit notebooks without outputs. `make notebooks` clears the tutor notebook and regenerates the participant notebook.
 - The data builders, seeds and the test-set md5 values must stay identical to the reference runs. If a change alters them, update `EXPECTED_TEST_MD5` and `resources/reference_results.csv` together, after a new measured Colab run.
 

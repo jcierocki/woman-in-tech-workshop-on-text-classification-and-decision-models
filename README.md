@@ -31,13 +31,41 @@ On Colab:
 
 Without a GPU, the notebook switches to `RUN_MODE = "results"`: the models do not run, and the scoreboard uses our static reference results. TF-IDF and every exercise still run on the CPU.
 
+## Run on an Apple Silicon Mac
+
+The notebook also runs the models on an Apple Silicon Mac, on the `mps` device of PyTorch. It was measured on an M5 Pro with 24 GB of memory.
+
+1. Run `make dev-gpu` (see "Develop locally" below).
+2. Open a notebook with the `.venv` kernel and run the cells in order.
+3. Optional, for the D3 step of section 5: install [vllm-metal](https://github.com/vllm-project/vllm-metal), run `make serve-d3` in a terminal before the D3 cell, and stop it with Ctrl+C after the cell.
+
+What differs from the Colab T4 run:
+
+- ModernBERT trains in fp32. For long inputs (spam) it uses micro-batches with gradient accumulation, to keep the memory low.
+- The local Qwen3.5 steps (section 6 and E5) are skipped. The scoreboard shows the reference rows instead.
+- D3 nano is an extra zero-shot decision model. It runs only when its server is up, so on Colab it is skipped.
+- The scoreboard compares the live rows with the T4 reference rows. Accuracy is comparable. Latency is not.
+
+Measured on an M5 Pro (24 GB), `RUN_MODE = "full"`, full test sets:
+
+| Step | Time | Accuracy on the Mac | T4 reference accuracy |
+|---|---|---|---|
+| ModernBERT label curve, routing (5 runs) | 5.6 min | 0.876 at k=150 | 0.866 |
+| ModernBERT on spam | 3.8 min | 0.925 | 0.930 |
+| Kai, both test sets, validation items and two probes | 5.8 min | spam 0.848, routing 0.722 | spam 0.855, routing 0.720 |
+| D3 nano, both test sets | 1.8 min | spam 0.805, routing 0.822 | not measured |
+
+- All model steps together take about 18 minutes.
+- Peak memory: 9.3 GB for the notebook kernel, plus about 5 GB for the D3 server while it runs.
+
 ## Develop locally
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and GNU Make.
 
 ```sh
 make dev              # create .venv and install the package and the dev tools (CPU only)
-make dev-gpu          # optional: also torch and transformers, to run the GPU parts locally
+make dev-gpu          # optional: also torch and transformers, to run the GPU parts locally (CUDA or Apple Silicon)
+make serve-d3         # Apple Silicon only: start the vllm-metal server with the D3 decision model
 make stylecheck       # format and lint the code, lint the notebooks and the Markdown
 make typecheck        # ty
 make test             # fast tests
@@ -61,9 +89,10 @@ src/text_classification_workshop/
   exercises.py              # the reference fallback of the TODOs and their self-checks
   solutions.py              # reference answers, used only when a TODO is not done
   scoreboard.py             # live results of a session next to the reference results (resources/reference_results.csv)
-  gpu.py                    # run modes, GPU memory, latency
+  gpu.py                    # run modes, the GPU device (CUDA or MPS), GPU memory, latency, the local model server
   plots.py  reports.py      # figures, and the tables and summaries of each section
 scripts/make_participant_notebook.py
+scripts/serve_d3.py         # starts the D3 server (`make serve-d3`)
 tests/
 docs/tutor_guide.md         # timings, run modes, dry-run checklist
 ```
