@@ -10,6 +10,8 @@ from make_participant_notebook import (
 )
 from nbclient import NotebookClient
 
+from text_classification_workshop.gpu import RUN_MODE_ENV_VAR
+
 pytestmark = pytest.mark.usefixtures("run_from_repository_root")
 
 
@@ -53,7 +55,9 @@ def test_committed_participant_notebook_is_up_to_date() -> None:
     assert [c.source for c in committed.cells] == [c.source for c in expected.cells]
 
 
-def _run_notebook_on_cpu(path: Path, working_dir: Path) -> str:
+def _run_notebook_on_cpu(path: Path, working_dir: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    # The kernel inherits it. Without it, a machine with a GPU (CUDA or Apple Silicon) would run the real models.
+    monkeypatch.setenv(RUN_MODE_ENV_VAR, "results")
     notebook = nbformat.read(path, as_version=4)
     NotebookClient(
         notebook, timeout=1800, kernel_name="python3", resources={"metadata": {"path": str(working_dir)}}
@@ -64,9 +68,11 @@ def _run_notebook_on_cpu(path: Path, working_dir: Path) -> str:
 
 
 @pytest.mark.slow
-def test_tutor_notebook_runs_and_its_solutions_pass_every_check(tmp_path: Path) -> None:
+def test_tutor_notebook_runs_and_its_solutions_pass_every_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Downloads both datasets from Hugging Face and runs every cell in results mode (~2 min)."""
-    outputs = _run_notebook_on_cpu(TUTOR_NOTEBOOK, tmp_path)
+    outputs = _run_notebook_on_cpu(TUTOR_NOTEBOOK, tmp_path, monkeypatch)
 
     assert "route test set md5 97872c08a65f54d06311d4a08690392f   same as the reference test set" in outputs
     assert "DIFFERENT" not in outputs  # the TF-IDF accuracies of the reference run
@@ -75,9 +81,9 @@ def test_tutor_notebook_runs_and_its_solutions_pass_every_check(tmp_path: Path) 
 
 
 @pytest.mark.slow
-def test_participant_notebook_runs_with_the_reference_answers(tmp_path: Path) -> None:
+def test_participant_notebook_runs_with_the_reference_answers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Downloads both datasets from Hugging Face and runs every cell in results mode (~2 min)."""
-    outputs = _run_notebook_on_cpu(PARTICIPANT_NOTEBOOK, tmp_path)
+    outputs = _run_notebook_on_cpu(PARTICIPANT_NOTEBOOK, tmp_path, monkeypatch)
 
     assert "route test set md5 97872c08a65f54d06311d4a08690392f   same as the reference test set" in outputs
     assert "DIFFERENT" not in outputs

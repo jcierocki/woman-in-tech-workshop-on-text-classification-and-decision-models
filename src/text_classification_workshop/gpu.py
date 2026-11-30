@@ -1,12 +1,18 @@
-"""Run modes, GPU memory, latency and the environment report. torch is optional: without CUDA nothing runs live."""
+"""Run modes, the GPU device (CUDA or Apple Silicon MPS), GPU memory, latency and the environment report.
+
+torch is optional: without a GPU nothing runs live.
+"""
 
 import gc
 import importlib
 import json
+import os
 import platform
 import threading
 import time
 import traceback
+import urllib.error
+import urllib.request
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -15,28 +21,87 @@ from huggingface_hub import snapshot_download
 
 from text_classification_workshop.config import ENCODER_REPO, EXPECTED_ENV, KAI_REPO, LIMITS, MODEL_REVISIONS
 
+# torch reads it at import time: an operator that MPS does not have then runs on the CPU instead of failing.
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+
 try:
     import torch
 except ImportError:  # local CPU-only setup without the `gpu` extra
     torch = None
 
-_CUDA = torch.cuda if torch is not None and torch.cuda.is_available() else None
+RUN_MODE_ENV_VAR = "WORKSHOP_RUN_MODE"
+
+
+def _detect_device() -> str | None:
+    if torch is None:
+        return None
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return None
+
+
+DEVICE = _detect_device()
+_CUDA = torch.cuda if torch is not None and DEVICE == "cuda" else None
+_MPS = torch.mps if torch is not None and DEVICE == "mps" else None
+# A T4 trains in fp16 autocast. On MPS, fp32 is faster and needs less memory than fp16 or bf16 autocast (measured).
+USE_MIXED_PRECISION = DEVICE == "cuda"
+# The MPS allocator keeps a buffer for every batch shape, so long inputs with many lengths fill the memory. For them,
+# three settings bound it (measured on spam, max_len 512, batch 16: 16 GB -> 5.4 GB at about the same speed):
+# micro-batches with gradient accumulation, padding to length buckets, and clearing the cache after a micro-batch.
+# Short inputs (routing, max_len 64) need none of them, and micro-batches make them 3 times slower.
+_MPS_LONG_INPUT_TOKENS = 128
+_MPS_MICRO_BATCH_SIZE = 2
 
 
 def resolve_run_mode(requested: str) -> str:
-    """Return the requested run mode, or "results" when there is no CUDA GPU."""
+    """Return the requested run mode (or the one in WORKSHOP_RUN_MODE), or "results" when there is no GPU."""
+    requested = os.environ.get(RUN_MODE_ENV_VAR, requested)
     if requested not in LIMITS:
         raise ValueError(f"RUN_MODE must be one of {list(LIMITS)}")
-    if requested != "results" and _CUDA is None:
+    if requested != "results" and DEVICE is None:
         print(
             "="
             * 100
             + "\n== NO GPU FOUND -> RUN_MODE = 'results'. Models are NOT run: their cells print a note, and the\n"
             "== scoreboard uses our reference results (T4, full test sets). TF-IDF still runs live on the CPU.\n"
-            "== To run the models: Runtime -> Change runtime type -> T4 GPU, then run all again.\n" + "=" * 100
+            "== To run the models on Colab: Runtime -> Change runtime type -> T4 GPU, then run all again.\n"
+            "== To run them on an Apple Silicon Mac: `make dev-gpu` (see README.md).\n" + "=" * 100
         )
         return "results"
     return requested
+
+
+def resolve_local_llm_run_mode(run_mode: str) -> str:
+    """The run mode of the local chat LLM steps: they run only on CUDA, so on MPS they are skipped."""
+    if run_mode != "results" and DEVICE != "cuda":
+        print("Apple Silicon: the local Qwen3.5 steps are not run here (memory). See the reference rows.")
+        return "results"
+    return run_mode
+
+
+def resolve_server_run_mode(run_mode: str, server_url: str, start_hint: str) -> str:
+    """The run mode of a step that needs a local model server: "results" when the server does not answer."""
+    if run_mode == "results":
+        return run_mode
+    try:
+        with urllib.request.urlopen(f"{server_url}/health", timeout=2):
+            return run_mode
+    except (urllib.error.URLError, OSError):
+        print(f"no model server at {server_url}: this step is skipped. {start_hint}")
+        return "results"
+
+
+def post_json(url: str, payload: dict[str, Any], timeout_s: float = 120) -> dict[str, Any]:
+    request = urllib.request.Request(
+        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"HTTP {e.code} from {url}: {e.read().decode()[:300]}") from e
 
 
 def run_gpu_step[**P, T](run_mode: str, name: str, step: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T | None:
@@ -57,14 +122,14 @@ def run_gpu_step[**P, T](run_mode: str, name: str, step: Callable[P, T], *args: 
     return result
 
 
-def prefetch_models_in_background(run_mode: str, llm_name: str) -> None:
+def prefetch_models_in_background(run_mode: str, llm_name: str | None) -> None:
     """Download the model weights while the participants work (ModernBERT ~26 s, Qwen3.5-4B ~110 s on Colab)."""
     if run_mode == "results":
         return
 
     def download_all() -> None:
         try:
-            for repo in (ENCODER_REPO, KAI_REPO, llm_name):
+            for repo in filter(None, (ENCODER_REPO, KAI_REPO, llm_name)):
                 start = time.time()
                 snapshot_download(repo, revision=MODEL_REVISIONS.get(repo))
                 print(f"\n[prefetch] {repo} in the local cache ({time.time() - start:.0f} s)")
@@ -78,12 +143,20 @@ def prefetch_models_in_background(run_mode: str, llm_name: str) -> None:
 def print_environment_report() -> None:
     """Print the library versions and warn when they differ from the measured reference run."""
     versions = {name: _get_version(name) for name in ("torch", "transformers", "sklearn", "datasets", "numpy")}
-    environment = {"python": platform.python_version(), **versions, "gpu": _CUDA.get_device_name(0) if _CUDA else None}
+    environment = {"python": platform.python_version(), **versions, "gpu": _get_device_name()}
     print("ENV", json.dumps(environment))
     for name, expected in EXPECTED_ENV.items():
         found = environment.get(name)
         if found and not found.startswith(expected):
             print(f"   note: {name} {found} differs from our measured run ({expected}): results may differ slightly.")
+
+
+def _get_device_name() -> str | None:
+    if _CUDA is not None:
+        return _CUDA.get_device_name(0)
+    if _MPS is not None:
+        return "Apple Silicon (MPS)"
+    return None
 
 
 def _get_version(module_name: str) -> str | None:
@@ -97,6 +170,28 @@ def free_gpu_memory() -> None:
     gc.collect()
     if _CUDA is not None:
         _CUDA.empty_cache()
+    elif _MPS is not None:
+        _MPS.empty_cache()
+
+
+def get_padding_bucket(max_len: int) -> int | None:
+    """On MPS, long inputs are padded to a multiple of this length, so that few batch shapes exist. None = off."""
+    return _MPS_LONG_INPUT_TOKENS if _is_long_input_on_mps(max_len) else None
+
+
+def get_micro_batch_size(batch_size: int, max_len: int) -> int:
+    """How many items go through the model at once. Smaller than the batch only for long inputs on MPS."""
+    return min(batch_size, _MPS_MICRO_BATCH_SIZE) if _is_long_input_on_mps(max_len) else batch_size
+
+
+def _is_long_input_on_mps(max_len: int) -> bool:
+    return DEVICE == "mps" and max_len > _MPS_LONG_INPUT_TOKENS
+
+
+def trim_gpu_cache() -> None:
+    """Release the cached buffers on MPS. Does nothing on CUDA, where the cache does not grow like this."""
+    if _MPS is not None:
+        _MPS.empty_cache()
 
 
 def reset_peak_gpu_memory() -> None:
@@ -106,13 +201,22 @@ def reset_peak_gpu_memory() -> None:
 
 
 def get_peak_gpu_memory_gb() -> float | None:
-    return _CUDA.max_memory_allocated() / 1e9 if _CUDA is not None else None
+    """The peak on CUDA. MPS has no peak counter: there it is the memory that the Metal driver holds now."""
+    if _CUDA is not None:
+        return _CUDA.max_memory_allocated() / 1e9
+    if _MPS is not None:
+        return _MPS.driver_allocated_memory() / 1e9
+    return None
 
 
 def describe_gpu_memory() -> str:
-    if _CUDA is None:
+    if _CUDA is not None:
+        allocated, reserved = _CUDA.memory_allocated(), _CUDA.memory_reserved()
+    elif _MPS is not None:
+        allocated, reserved = _MPS.current_allocated_memory(), _MPS.driver_allocated_memory()
+    else:
         return "no GPU"
-    return f"{_CUDA.memory_allocated() / 1e9:.2f} GB allocated / {_CUDA.memory_reserved() / 1e9:.2f} GB reserved"
+    return f"{allocated / 1e9:.2f} GB allocated / {reserved / 1e9:.2f} GB reserved"
 
 
 def release_models(namespace: dict[str, Any], *names: str) -> None:
@@ -134,14 +238,16 @@ def measure_latency_ms[T](
         predict([item])
     latencies = []
     for item in items[warmup : warmup + n]:
-        _synchronize_cuda()
+        _synchronize_device()
         start = time.perf_counter()
         predict([item])
-        _synchronize_cuda()
+        _synchronize_device()
         latencies.append((time.perf_counter() - start) * 1000)
     return float(np.percentile(latencies, 50)), float(np.percentile(latencies, 95))
 
 
-def _synchronize_cuda() -> None:
+def _synchronize_device() -> None:
     if _CUDA is not None:
         _CUDA.synchronize()
+    elif _MPS is not None:
+        _MPS.synchronize()
