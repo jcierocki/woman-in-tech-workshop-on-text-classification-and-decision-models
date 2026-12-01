@@ -4069,6 +4069,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas" },
+    { name = "python-dotenv" },
     { name = "scikit-learn" },
 ]
 
@@ -4106,6 +4107,7 @@ requires-dist = [
     { name = "mlx-lm", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'mlx'", specifier = ">=0.31" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.1" },
+    { name = "python-dotenv", specifier = ">=1.0" },
     { name = "scikit-learn", specifier = ">=1.4" },
     { name = "torch", marker = "extra == 'gpu'", specifier = ">=2.6" },
     { name = "transformers", marker = "extra == 'gpu'", specifier = ">=5.0" },

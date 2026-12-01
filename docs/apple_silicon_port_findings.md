@@ -175,8 +175,43 @@ The D3 server and the Qwen3.5 server use the same port, so only one of them can 
 - Kernel peak in this run: 9.3 GB. The D3 step was skipped in this run, because the Qwen3.5 server held the port.
 - `MlxLLM` with the MXFP4 build, first 100 items: spam 0.910, routing 0.680, 0.16 s and 0.44 s per item, 3.7 GB peak. The memory is free again after `release_models`.
 
-## 9. Not done
+## 9. LiteLLM as the one client (test of four calls)
 
+Date: 2026-12-01. LiteLLM 1.111.0. The goal is one client library for the local servers and for hosted APIs.
+
+| Model | Call | Result |
+|---|---|---|
+| D3 nano on the local `vllm-metal` server | `litellm.systemone(model="hosted_vllm/d3", api_base=...)` | works; 53 / 167 ms per item, the same as a direct HTTP call |
+| Gemini Decision 1 (Gemini API) | `litellm.systemone(model="gemini/gemini-decision-1")` | works; the answer has the same shape as for D3; 20 items: spam 1.00, routing 0.85, about 240 ms per item |
+| Qwen3.5-4B on the local `vllm-metal` server | `litellm.completion(model="hosted_vllm/qwen", top_logprobs=32, extra_body=...)` | works; all 21 letters are returned; 100 items: routing 0.77 at 0.07 s per item (the prefix cache still works) |
+| Gemini 3.5 Flash Lite (Gemini API) | `litellm.completion(model="gemini/gemini-3.5-flash-lite", response_format=...)` | works for the label only; 20 items: spam 1.00, routing 0.80, about 0.5 s per item |
+
+- Gemini 3.5 Flash Lite returns no log-probabilities: the API answers "Logprobs is not enabled for this model". It also does not accept `temperature`. With a JSON schema (an enum of the option letters) it returns the chosen letter, so accuracy and macro-F1 can be measured. Calibration (ECE), selective accuracy and the threshold exercise need probabilities, so they cannot use this model.
+- LiteLLM downloads a price list from GitHub when it is imported. `model_server.py` sets `LITELLM_LOCAL_MODEL_COST_MAP=True` before the import, so the copy inside the package is used.
+- Decision: every model outside the notebook kernel is called through LiteLLM, with three helpers in `model_server.py`: `ask_decision_model` (D3, Gemini Decision 1), `get_next_token_logprobs` (Qwen3.5 on the local server) and `choose_option` (Gemini 3.5 Flash Lite).
+- The table above shows that the calls work (20 or 100 items). The table below has the full test sets.
+
+### 9.1 The hosted Gemini models on the full test sets
+
+Measured with the same calls, outside the notebook, one request at a time:
+
+| Model | Spam accuracy (400) | Routing accuracy (500) | p50 per item | Time for both sets |
+|---|---|---|---|---|
+| Gemini Decision 1 | 0.975 | 0.796 | about 215 ms | 3.4 min |
+| Gemini 3.5 Flash Lite (labels only), minimal reasoning | 0.965 | 0.780 | about 550 ms | 8.6 min |
+| Gemini 3.5 Flash Lite (labels only), default reasoning | 0.963 | 0.790 | about 500 ms | about 7.5 min |
+
+- For comparison, on the same test sets: D3 nano 0.805 / 0.822, Kai 0.848 / 0.722, Qwen3.5-4B MXFP8 0.905 / 0.758, ModernBERT fine-tuned 0.925 / 0.876.
+- Gemini 3.5 Flash Lite gave a valid option letter for all 900 items, in both runs.
+- The notebook uses minimal reasoning (`reasoning_effort: "minimal"` in `GEMINI_CHAT_MODEL`; LiteLLM sends it as `thinkingLevel: "minimal"`). For this prompt the API reported no reasoning tokens with either setting, and the two runs agree within the noise of one run (5 routing items of 500 differ).
+- A routing request has about 1,170 tokens, a spam request about 270 (Flash Lite) to 330 (Decision 1).
+- In the notebook both models are steps of sections 5 and 6. They run on every platform and need the API key `GEMINI_API_KEY` (Colab secrets, the environment, or a `.env` file). They use the first `api_n` items per task (200 in `"full"` mode), because a workshop shares the rate limit of one key.
+- In a notebook run in `"subset"` mode (50 items per task): Gemini Decision 1 took 29 s and Gemini 3.5 Flash Lite 55 s.
+
+## 10. Not done
+
+- The hosted Gemini steps were not run on Colab, and the Colab secrets path of the key was not tested (it needs Colab).
+- The hosted Gemini models have no reference rows, so `"results"` mode shows nothing for them.
 - No single notebook run had both the D3 step and the Qwen3.5 step live. Each was live in its own full run.
 - E5 (the other Qwen3.5 size) does not run on the Mac.
 - No Colab T4 run was made after the changes. The CUDA path is written to give the same numbers, but only a T4 run confirms it.

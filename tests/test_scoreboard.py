@@ -48,3 +48,18 @@ def test_show_filters_by_task_and_model(route_task: Task, capsys: pytest.Capture
     out = capsys.readouterr().out
     assert "perfect" in out
     assert "(no results yet)" in out
+
+
+def test_label_only_rows_have_accuracy_but_no_probability_metrics(route_task: Task) -> None:
+    board = Scoreboard()
+    y = route_task["test_y"]
+    predictions = y.copy()
+    predictions[0] = -1  # no valid answer: it counts as wrong
+
+    board.add_labels(route_task, "labels only", predictions, n_train=0, p50_ms=5.0)
+
+    row = board.rows["route", "labels only"]
+    assert row["acc"] == pytest.approx(1 - 1 / len(y))
+    assert "ece" not in row
+    assert "sel_acc80" not in row
+    assert ("route", "labels only") not in board.probabilities

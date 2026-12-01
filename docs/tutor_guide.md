@@ -22,6 +22,12 @@ Set `RUN_MODE` in the second code cell. The limits of each mode are in `LIMITS` 
 - `"subset"`: fewer test items and Qwen3.5-2B, for a slow or small GPU.
 - `"results"`: no model runs; the scoreboard uses the static reference results. The notebook selects it by itself when there is no GPU (no CUDA GPU and no Apple Silicon Mac).
 
+The two hosted Gemini steps (Gemini Decision 1 in section 5, Gemini 3.5 Flash Lite in section 6) follow the run mode too. They also need the API key `GEMINI_API_KEY` and are skipped without it. Before the workshop:
+
+- Give the participants the key, and tell them to add it to the Colab **Secrets** panel (key icon in the left sidebar) with notebook access switched on. Secrets belong to a Google account, so every participant does this once.
+- One key means one shared rate limit. `api_n` in `config.py` sets how many test items per task these steps use (200 in `"full"`, 50 in `"subset"`). Lower it for a large room, or set it to `None` for a measured run on the full test sets.
+- Delete the key after the workshop.
+
 The environment variable `WORKSHOP_RUN_MODE` overrides the value in the notebook. The slow tests use it to force `"results"`.
 
 On an Apple Silicon Mac (`mps` device), three things differ from the T4:

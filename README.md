@@ -31,6 +31,23 @@ On Colab:
 
 Without a GPU, the notebook switches to `RUN_MODE = "results"`: the models do not run, and the scoreboard uses our static reference results. TF-IDF and every exercise still run on the CPU.
 
+## Hosted models (Gemini API)
+
+Two steps call hosted models through the Gemini API. They run on every platform: Colab, a Mac, or a machine with a CUDA GPU.
+
+| Step | Model | What it returns |
+|---|---|---|
+| Section 5 | Gemini Decision 1, a decision model | a probability for every option |
+| Section 6 | Gemini 3.5 Flash Lite, a chat LLM | the chosen option only (the API returns no log-probabilities), so it has accuracy and macro-F1 but no calibration metrics |
+
+Both steps need the API key `GEMINI_API_KEY`:
+
+- On Colab: open **Secrets** (the key icon in the left sidebar), add `GEMINI_API_KEY`, and allow notebook access. The key is stored in your Google account, not in the notebook file.
+- Elsewhere: set the environment variable `GEMINI_API_KEY`, or put it into a `.env` file in the folder where the notebook runs.
+- Without a key, both steps print a note and are skipped.
+
+The steps use the first 200 items of each test set in `"full"` mode (`api_n` in `config.py`), because a workshop shares the rate limit of one key. [LiteLLM](https://docs.litellm.ai/) is the client library for these models and for the local model servers.
+
 ## Run on an Apple Silicon Mac
 
 The notebook also runs the models on an Apple Silicon Mac, on the `mps` device of PyTorch. It was measured on an M5 Pro with 24 GB of memory.
@@ -102,7 +119,7 @@ src/text_classification_workshop/
   solutions.py              # reference answers, used only when a TODO is not done
   scoreboard.py             # live results of a session next to the reference results (resources/reference_results.csv)
   gpu.py                    # run modes, the GPU device (CUDA or MPS), GPU memory, latency
-  model_server.py           # HTTP calls to the local vllm-metal server (Apple Silicon)
+  model_server.py           # LiteLLM calls to the models outside the kernel: local vllm-metal server, hosted API
   mlx_llm.py                # Qwen3.5 inside the notebook kernel with mlx-lm (Apple Silicon, low-memory fallback)
   plots.py  reports.py      # figures, and the tables and summaries of each section
 scripts/make_participant_notebook.py

@@ -18,6 +18,8 @@ type Row = dict[str, float | int | str | None]
 KAI_ZERO_SHOT = "Kai 0.6B (zero-shot)"
 D3_ZERO_SHOT = "D3 nano 2.2B (zero-shot)"  # live rows only: it has no T4 reference run yet
 LAYA_ZERO_SHOT = "Laya 421M (zero-shot)"
+GEMINI_DECISION_ZERO_SHOT = "Gemini Decision 1 (zero-shot)"  # hosted API, live rows only
+GEMINI_CHAT_ZERO_SHOT = "Gemini 3.5 Flash Lite (zero-shot, labels only)"  # hosted API, live rows only
 _SAME_ACCURACY_TOLERANCE = 5e-4  # the reference accuracies are rounded to 3 decimals
 DEFAULT_COLUMNS = (
     "task", "model", "n_train", "n", "acc", "macro_f1", "ece", "sel_acc80", "none_recall", "none_precision",
@@ -45,7 +47,25 @@ class Scoreboard:
     ) -> None:
         """Score the test probabilities of a live run. `probs` may cover only the first test items."""
         y = task["test_y"][: len(probs)]
-        predictions = probs.argmax(1)
+        self.add_labels(task, model, probs.argmax(1), n_train, source, **extra)
+        self.rows[task["name"], model] |= {
+            "ece": expected_calibration_error(probs, y),
+            "sel_acc80": selective_accuracy(probs, y),
+        }
+        self.probabilities[task["name"], model] = probs
+
+    def add_labels(
+        self,
+        task: Task,
+        model: str,
+        predictions: np.ndarray,
+        n_train: int,
+        source: str = "live",
+        **extra: float | str | None,
+    ) -> None:
+        """Score the predicted labels of a model that gives no probabilities: no ECE and no selective accuracy.
+        A prediction of -1 means "no valid answer" and counts as wrong."""
+        y = task["test_y"][: len(predictions)]
         row: Row = {
             "task": task["name"],
             "model": model,
@@ -55,8 +75,6 @@ class Scoreboard:
             "macro_f1": float(
                 f1_score(y, predictions, average="macro", labels=list(range(len(task["labels"]))), zero_division=0)
             ),
-            "ece": expected_calibration_error(probs, y),
-            "sel_acc80": selective_accuracy(probs, y),
             "source": source,
         }
         if (none_idx := task["none_idx"]) is not None:
@@ -65,7 +83,6 @@ class Scoreboard:
             row["none_precision"] = float((y[predicted_none] == none_idx).mean()) if predicted_none.any() else None
         row.update({name: value for name, value in extra.items() if value is not None})
         self.rows[task["name"], model] = row
-        self.probabilities[task["name"], model] = probs
 
     def set_metric(self, task_name: str, model: str, metric: str, value: float) -> None:
         if (task_name, model) in self.rows:
