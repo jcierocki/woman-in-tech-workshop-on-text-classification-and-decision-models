@@ -3,10 +3,12 @@
 torch is optional: without a GPU nothing runs live.
 """
 
+import ctypes
 import gc
 import importlib
 import importlib.util
 import json
+import logging
 import os
 import platform
 import sys
@@ -21,8 +23,8 @@ import numpy as np
 from huggingface_hub import snapshot_download
 
 from text_classification_workshop.config import (
+    D3_REPO,
     ENCODER_REPO,
-    KAI_REPO,
     LIMITS,
     MODEL_SERVER_URL,
     QWEN_MLX_BUILDS,
@@ -130,7 +132,7 @@ def prefetch_models_in_background(run_mode: str, llm_name: str | None) -> None:
 
     def download_all() -> None:
         try:
-            for repo in filter(None, (ENCODER_REPO, KAI_REPO, llm_name)):
+            for repo in filter(None, (ENCODER_REPO, D3_REPO, llm_name)):
                 start = time.time()
                 snapshot_download(repo, revision=MODEL_REVISIONS.get(repo))
                 print(f"\n[prefetch] {repo} in the local cache ({time.time() - start:.0f} s)")
@@ -168,13 +170,37 @@ def _get_version(module_name: str) -> str | None:
 
 
 def free_gpu_memory() -> None:
+    """Free the unused Python objects, the cached GPU buffers, and the host memory that a model load left behind."""
     gc.collect()
     if "mlx.core" in sys.modules:  # only when the mlx-lm fallback loaded a model in this kernel
         sys.modules["mlx.core"].clear_cache()
     if _CUDA is not None:
         _CUDA.empty_cache()
+        _CUDA.ipc_collect()
     elif _MPS is not None:
         _MPS.empty_cache()
+    gc.collect()  # the second pass frees the objects that the first pass released through their finalizers
+    _return_host_memory_to_os()
+
+
+def _return_host_memory_to_os() -> None:
+    """glibc keeps the freed memory of a large model load inside the process: on Colab it counts against the RAM."""
+    if sys.platform != "linux":
+        return
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError) as e:
+        logging.getLogger(__name__).debug("malloc_trim is not available: %s", e)
+
+
+def describe_host_memory() -> str:
+    """The RAM (not the GPU memory) that this kernel uses, and the RAM that is still free on the machine."""
+    try:
+        psutil = importlib.import_module("psutil")
+    except ImportError:
+        return "RAM n/a"
+    used = psutil.Process().memory_info().rss / 1e9
+    return f"{used:.1f} GB used by the kernel, {psutil.virtual_memory().available / 1e9:.1f} GB free"
 
 
 def get_padding_bucket(max_len: int) -> int | None:
@@ -223,13 +249,14 @@ def describe_gpu_memory() -> str:
 
 
 def release_models(namespace: dict[str, Any], *names: str) -> None:
-    """Delete the named notebook variables (models, tokenizers) and free the GPU memory they used."""
-    before = describe_gpu_memory()
+    """Delete the named notebook variables (models, tokenizers) and free the GPU memory and the RAM they used."""
+    gpu_before, ram_before = describe_gpu_memory(), describe_host_memory()
     deleted = [name for name in names if namespace.pop(name, None) is not None]
     free_gpu_memory()
     print(
         f"memory checkpoint | deleted: {', '.join(deleted) or 'nothing'} | "
-        f"GPU before: {before} | after: {describe_gpu_memory()}"
+        f"GPU before: {gpu_before} | after: {describe_gpu_memory()}\n"
+        f"   RAM before: {ram_before} | after: {describe_host_memory()}"
     )
 
 

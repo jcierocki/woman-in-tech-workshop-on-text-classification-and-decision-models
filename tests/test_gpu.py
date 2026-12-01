@@ -8,7 +8,7 @@ import pytest
 from serve_model import build_server_command
 
 from text_classification_workshop import gpu, model_server
-from text_classification_workshop.config import D3_REPO, QWEN_MLX_BUILDS, RUN_MODE_ENV_VAR
+from text_classification_workshop.config import QWEN_MLX_BUILDS, RUN_MODE_ENV_VAR
 from text_classification_workshop.reference_run import MODEL_REVISIONS
 
 
@@ -138,7 +138,7 @@ def test_server_step_is_skipped_when_the_server_serves_another_model(decision_se
 
 
 def test_server_step_is_skipped_when_no_server_answers(capsys: pytest.CaptureFixture[str]) -> None:
-    hint = "Run `make serve-d3` first."
+    hint = "Run `make serve-qwen` first."
     assert model_server.resolve_server_run_mode("full", "http://127.0.0.1:9", "d3", hint) == "results"
     assert hint in capsys.readouterr().out
 
@@ -203,17 +203,9 @@ def test_api_steps_are_skipped_without_a_key(
     assert model_server.resolve_api_run_mode("results", "WORKSHOP_TEST_API_KEY") == "results"
 
 
-def test_d3_server_command_pins_the_model_revision() -> None:
-    command = build_server_command("d3")
-
-    assert command[:3] == ["vllm", "serve", D3_REPO]
-    assert command[command.index("--revision") + 1] == MODEL_REVISIONS[D3_REPO]
-    assert "pooling" in command
-
-
 @pytest.mark.parametrize("build", ["mxfp8", "mxfp4"])
 def test_qwen_server_command_serves_the_chosen_build_with_enough_logprobs(build: str) -> None:
-    command = build_server_command("qwen", build)
+    command = build_server_command(build)
 
     assert command[2] == QWEN_MLX_BUILDS[build]
     assert command[command.index("--revision") + 1] == MODEL_REVISIONS[QWEN_MLX_BUILDS[build]]

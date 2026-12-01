@@ -1,7 +1,7 @@
 """Call the models that do not run in the notebook kernel: a local vllm-metal server or a hosted API.
 
-LiteLLM is the one client for all of them. A model is a mapping of LiteLLM arguments, e.g. `D3_LOCAL_MODEL` in
-config.py: `{"model": "hosted_vllm/d3", "api_base": "http://127.0.0.1:8011/v1", ...}`.
+LiteLLM is the one client for all of them. A model is a mapping of LiteLLM arguments, e.g. `QWEN_LOCAL_MODEL` in
+config.py: `{"model": "hosted_vllm/qwen", "api_base": "http://127.0.0.1:8011/v1", ...}`.
 """
 
 import contextlib

@@ -10,7 +10,6 @@ import numpy as np
 from text_classification_workshop.config import (
     D3_REPO,
     ENCODER_REPO,
-    KAI_REPO,
     QWEN_2B_REPO,
     QWEN_4B_REPO,
     QWEN_MLX_BUILDS,
@@ -19,10 +18,9 @@ from text_classification_workshop.config import (
 SPAM_DATASET = "SetFit/enron_spam"
 BANKING77_DATASET = "PolyAI/banking77"
 
-# Commit SHAs of the Hugging Face repositories. Kai runs remote code (`trust_remote_code=True`), so it must be pinned.
+# Commit SHAs of the Hugging Face repositories. D3 runs remote code (`trust_remote_code=True`), so it must be pinned.
 MODEL_REVISIONS = {
-    KAI_REPO: "cc7f30cda9e7c7b28c5f71ef33f01e09385f1c4b",
-    D3_REPO: "955a0bd8fd56381a7418bd220afd6dac5c0845d3",
+    D3_REPO: "8198c9f763b046605b2f4827b4999971fa2c92c4",
     QWEN_MLX_BUILDS["mxfp8"]: "a34dd69c7f165c0db75d71061e1bd8f4aeb9eead",
     QWEN_MLX_BUILDS["mxfp4"]: "8e9cb97ec8ee0f6a04021220b7a6b5845353df56",
     ENCODER_REPO: "8949b909ec900327062f0ebf497f51aef5e6f0c8",

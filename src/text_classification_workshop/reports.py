@@ -22,7 +22,6 @@ from text_classification_workshop.scoreboard import (
     D3_ZERO_SHOT,
     GEMINI_CHAT_ZERO_SHOT,
     GEMINI_DECISION_ZERO_SHOT,
-    KAI_ZERO_SHOT,
     LAYA_ZERO_SHOT,
     Scoreboard,
     check_tfidf_reproduces_reference,
@@ -123,25 +122,12 @@ def run_tfidf_curve(
     return curve, runs_with_validation
 
 
-def show_kai_input(route: Task) -> None:
+def show_d3_input(route: Task) -> None:
     print("QUESTION:", route["question"])
     for option in [route["options"][i] for i in route["perm"]][:3]:
         print("OPTION  ", option["name"], "->", option["description"][:120])
     print(
         "... (21 options in a fixed shuffled order) | STATE = the customer message, e.g.:", repr(route["train_text"][0])
-    )
-
-
-def show_kai(kai_run: Mapping[str, Any], tasks: Mapping[str, Task], board: Scoreboard) -> None:
-    for task_name in ("spam", "route"):
-        if task_name in kai_run:
-            board.add(
-                tasks[task_name], KAI_ZERO_SHOT, kai_run[task_name]["probs"], 0, p50_ms=kai_run[task_name]["p50_ms"]
-            )
-    board.show(
-        columns=["task", "model", "n_train", "n", "acc", "macro_f1", "p50_ms", "source"],
-        with_reference=True,
-        models=["Kai", "Laya"],
     )
 
 
@@ -152,7 +138,7 @@ def show_d3(d3_run: Mapping[str, Any], tasks: Mapping[str, Task], board: Scorebo
     board.show(
         columns=["task", "model", "n_train", "n", "acc", "macro_f1", "p50_ms", "source"],
         with_reference=True,
-        models=["Kai", "D3", "Laya"],
+        models=["D3", "Laya"],
     )
 
 
@@ -165,7 +151,7 @@ def show_gemini_decision(run: Mapping[str, Any], tasks: Mapping[str, Task], boar
     board.show(
         columns=["task", "model", "n_train", "n", "acc", "macro_f1", "ece", "p50_ms", "source"],
         with_reference=True,
-        models=["Kai", "D3", "Gemini Decision", "Laya"],
+        models=["D3", "Gemini Decision", "Laya"],
     )
 
 
@@ -180,7 +166,7 @@ def show_gemini_chat(run: Mapping[str, Any], tasks: Mapping[str, Task], board: S
     board.show(
         columns=["task", "model", "n_train", "n", "acc", "macro_f1", "ece", "p50_ms", "source"],
         with_reference=True,
-        models=["Qwen", "Gemini", "Kai"],
+        models=["Qwen", "Gemini", "D3"],
     )
 
 
@@ -188,15 +174,15 @@ def show_flip(flips: Mapping[str, tuple[np.ndarray, np.ndarray]], flip_stats: Fl
     """`flips`: task -> (probabilities with the options in normal order, in reversed order)."""
     for task_name, (p_forward, p_reversed) in flips.items():
         stats = flip_stats(p_forward, p_reversed)
-        board.set_metric(task_name, KAI_ZERO_SHOT, "order_flip", stats["flip_rate"])
+        board.set_metric(task_name, D3_ZERO_SHOT, "order_flip", stats["flip_rate"])
         print(
             f"{task_name:<18} order flip {stats['flip_rate']:.2f} on {len(p_forward)} items | mean confidence: "
             f"flipped {stats['conf_flipped']:.2f} vs stable {stats['conf_stable']:.2f}"
         )
     print(
         "reference (first 100 items): "
-        f"Kai routing {get_reference_metric('route', KAI_ZERO_SHOT, 'order_flip'):.2f}, "
-        f"spam {get_reference_metric('spam', KAI_ZERO_SHOT, 'order_flip'):.2f} | "
+        f"D3 routing {get_reference_metric('route', D3_ZERO_SHOT, 'order_flip'):.2f}, "
+        f"spam {get_reference_metric('spam', D3_ZERO_SHOT, 'order_flip'):.2f} | "
         f"Laya routing {get_reference_metric('route', LAYA_ZERO_SHOT, 'order_flip'):.2f}, "
         f"spam {get_reference_metric('spam', LAYA_ZERO_SHOT, 'order_flip'):.2f}"
     )
@@ -208,10 +194,12 @@ def show_opaque(probs_real_names: np.ndarray, probs_opaque_names: np.ndarray, mo
         f"{model} on the first {len(y)} routing items: real names acc {(probs_real_names.argmax(1) == y).mean():.2f} | "
         f"opaque names acc {(probs_opaque_names.argmax(1) == y).mean():.2f} (small sample: a hint, not a measurement)"
     )
-    print(
-        f"reference: Kai opaque-name accuracy {get_reference_metric('route', KAI_ZERO_SHOT, 'opaque_acc'):.2f} on the "
-        f"first 100 routing items (full-test accuracy {get_reference_metric('route', KAI_ZERO_SHOT):.2f})"
-    )
+    reference_opaque = get_reference_metric("route", D3_ZERO_SHOT, "opaque_acc")
+    if not np.isnan(reference_opaque):
+        print(
+            f"reference: D3 opaque-name accuracy {reference_opaque:.2f} on the first 100 routing items "
+            f"(full-test accuracy {get_reference_metric('route', D3_ZERO_SHOT):.2f})"
+        )
 
 
 def show_qwen(qwen_run: Mapping[str, Any], flip_stats: FlipStats, tasks: Mapping[str, Task], board: Scoreboard) -> None:
@@ -224,7 +212,7 @@ def show_qwen(qwen_run: Mapping[str, Any], flip_stats: FlipStats, tasks: Mapping
             tasks[task_name], "Qwen3.5 (zero-shot)", run["probs"], 0,
             source=f"live ({qwen_run['name']})", ms_per_item=run["ms"], order_flip=order_flip,
         )  # fmt: skip
-    board.show(columns=_QWEN_COLUMNS, with_reference=True, models=["Qwen", "Kai"])
+    board.show(columns=_QWEN_COLUMNS, with_reference=True, models=["Qwen", "D3"])
 
 
 @dataclass(slots=True, frozen=True)
@@ -238,7 +226,7 @@ class ValidationPredictions:
 
 
 def collect_validation_predictions(
-    tfidf_runs: Mapping[int, dict], modernbert_runs: Mapping[int, dict | None], kai_run: Mapping[str, Any], route: Task
+    tfidf_runs: Mapping[int, dict], modernbert_runs: Mapping[int, dict | None], d3_run: Mapping[str, Any], route: Task
 ) -> dict[str, ValidationPredictions]:
     def from_run(val_probs: np.ndarray, val_idx: np.ndarray, test_probs: np.ndarray) -> ValidationPredictions:
         return ValidationPredictions(val_probs, route["train_y"][val_idx], val_idx, test_probs)
@@ -248,8 +236,8 @@ def collect_validation_predictions(
     modernbert = modernbert_runs.get(VAL_K)
     if modernbert is not None and modernbert.get("val") is not None:
         predictions[f"ModernBERT k={VAL_K}"] = from_run(modernbert["val"], modernbert["val_idx"], modernbert["probs"])
-    if kai_run.get("val") is not None:
-        predictions[KAI_ZERO_SHOT] = from_run(kai_run["val"], kai_run["val_idx"], kai_run["route"]["probs"])
+    if d3_run.get("val") is not None:
+        predictions[D3_ZERO_SHOT] = from_run(d3_run["val"], d3_run["val_idx"], d3_run["route"]["probs"])
     for model, prediction in predictions.items():
         print(
             f"{model:<22} validation: {len(prediction.val_y):4d} training items | "
@@ -264,7 +252,7 @@ def show_calibration(ece: Callable[[np.ndarray, np.ndarray, int], float], board:
     items = [
         (model, probs, route["test_y"][: len(probs)])
         for (task_name, model), probs in board.probabilities.items()
-        if task_name == "route" and any(key in model for key in ("3010", "k=150", "k=32", "Kai", "Qwen"))
+        if task_name == "route" and any(key in model for key in ("3010", "k=150", "k=32", "D3", "Qwen"))
     ]
     plot_reliability(items, ece)
     board.show("route", columns=_CALIBRATION_COLUMNS, with_reference=True)
@@ -361,24 +349,24 @@ def show_temperature_scaling(validation: Mapping[str, ValidationPredictions], ro
 def show_cascade(
     fast_model: str,
     fast_run: Mapping[str, Any],
-    kai_run: Mapping[str, Any],
+    d3_run: Mapping[str, Any],
     route: Task,
     error_cost: float = 1.0,
     escalation_cost: float = 0.3,
 ) -> None:
-    """The fast model answers when it is confident, Kai answers the rest. The threshold minimises
+    """The fast model answers when it is confident, D3 answers the rest. The threshold minimises
     error_cost x errors + escalation_cost x escalations on the validation items that both models have."""
     position_in_fast = {int(i): j for j, i in enumerate(fast_run["val_idx"])}
-    shared = [(position_in_fast[int(i)], j) for j, i in enumerate(kai_run["val_idx"]) if int(i) in position_in_fast]
+    shared = [(position_in_fast[int(i)], j) for j, i in enumerate(d3_run["val_idx"]) if int(i) in position_in_fast]
     if len(shared) < _MIN_SHARED_VALIDATION_ITEMS:
         print(f"too few shared validation items ({len(shared)})")
         return
-    fast_positions, kai_positions = (np.array(p) for p in zip(*shared, strict=True))
-    fast_val, kai_val = fast_run["val"][fast_positions], kai_run["val"][kai_positions]
-    val_y = route["train_y"][np.asarray(kai_run["val_idx"])[kai_positions]]
+    fast_positions, d3_positions = (np.array(p) for p in zip(*shared, strict=True))
+    fast_val, d3_val = fast_run["val"][fast_positions], d3_run["val"][d3_positions]
+    val_y = route["train_y"][np.asarray(d3_run["val_idx"])[d3_positions]]
     rows = []
     for threshold in THRESHOLD_GRID:
-        accuracy, escalated = _run_cascade(fast_val, kai_val, val_y, threshold)
+        accuracy, escalated = _run_cascade(fast_val, d3_val, val_y, threshold)
         objective = error_cost * (1 - accuracy) + escalation_cost * escalated
         rows.append({"t": threshold, "val_acc": accuracy, "escalated": escalated, "objective": objective})
     best = min(rows, key=lambda row: row["objective"])
@@ -389,21 +377,21 @@ def show_cascade(
         .to_string(index=False)
     )
 
-    kai_test = kai_run["route"]["probs"]
-    y = route["test_y"][: len(kai_test)]
-    fast_test = fast_run["probs"][: len(kai_test)]
-    accuracy, escalated = _run_cascade(fast_test, kai_test, y, best["t"])
+    d3_test = d3_run["route"]["probs"]
+    y = route["test_y"][: len(d3_test)]
+    fast_test = fast_run["probs"][: len(d3_test)]
+    accuracy, escalated = _run_cascade(fast_test, d3_test, y, best["t"])
     fast_latency_ms = 22.0 if "Modern" in fast_model else 2.0
     print(
         f"chosen t={best['t']:.2f} (validation) -> TEST on {len(y)} items: "
         f"{fast_model} alone {(fast_test.argmax(1) == y).mean():.3f} | "
-        f"Kai alone {(kai_test.argmax(1) == y).mean():.3f} | "
-        f"cascade {accuracy:.3f} | {100 * escalated:.0f}% escalated to Kai | "
-        f"mean latency ~{fast_latency_ms + escalated * kai_run['route']['p50_ms']:.0f} ms"
+        f"D3 alone {(d3_test.argmax(1) == y).mean():.3f} | "
+        f"cascade {accuracy:.3f} | {100 * escalated:.0f}% escalated to D3 | "
+        f"mean latency ~{fast_latency_ms + escalated * d3_run['route']['p50_ms']:.0f} ms"
     )
 
 
-def _run_cascade(fast_probs: np.ndarray, kai_probs: np.ndarray, y: np.ndarray, threshold: float) -> tuple[float, float]:
+def _run_cascade(fast_probs: np.ndarray, d3_probs: np.ndarray, y: np.ndarray, threshold: float) -> tuple[float, float]:
     escalated = fast_probs.max(1) < threshold
-    predictions = np.where(escalated, kai_probs.argmax(1), fast_probs.argmax(1))
+    predictions = np.where(escalated, d3_probs.argmax(1), fast_probs.argmax(1))
     return float((predictions == y).mean()), float(escalated.mean())

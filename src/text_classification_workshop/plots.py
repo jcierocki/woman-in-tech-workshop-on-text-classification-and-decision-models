@@ -13,7 +13,7 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from text_classification_workshop.data import Task
 from text_classification_workshop.reference_run import CURVE_K, THRESHOLD_GRID
 from text_classification_workshop.scoreboard import (
-    KAI_ZERO_SHOT,
+    D3_ZERO_SHOT,
     REFERENCE_RESULTS,
     Scoreboard,
     get_reference_metric,
@@ -24,7 +24,7 @@ plt.rcParams.update({
     "legend.fontsize": 10, "axes.spines.top": False, "axes.spines.right": False, "figure.facecolor": "white",
     "axes.facecolor": "white", "savefig.facecolor": "white",
 })  # fmt: skip
-FAMILY_COLORS = {"TF-IDF": "#555555", "ModernBERT": "#0072B2", "Kai": "#D55E00", "Qwen": "#009E73", "Laya": "#CC79A7"}
+FAMILY_COLORS = {"TF-IDF": "#555555", "ModernBERT": "#0072B2", "D3": "#D55E00", "Qwen": "#009E73", "Laya": "#CC79A7"}
 SPLIT_COLORS = {"train_full": "#BBBBBB", "train_few": "#E69F00", "test": "#56B4E9"}
 _MIN_ITEMS_PER_RELIABILITY_BIN = 5  # fewer items per bin are noise
 _LABEL_HEIGHT = 0.02  # in accuracy units: labels closer than this overlap
@@ -197,18 +197,18 @@ def show_label_curve(
     ax.set_xlabel("labelled examples per agent (k, log scale)")
     ax.set_ylabel("test accuracy (500 messages)")
     ax.set_title(
-        _get_label_curve_title(curve_modernbert or reference_modernbert, zero_shot.get(KAI_ZERO_SHOT, float("nan"))),
+        _get_label_curve_title(curve_modernbert or reference_modernbert, zero_shot.get(D3_ZERO_SHOT, float("nan"))),
         loc="left",
     )
     ax.grid(alpha=0.25)
     _show(figure)
 
 
-def _get_label_curve_title(modernbert_curve: Mapping[int, float], kai_accuracy: float) -> str:
-    below = [k for k, accuracy in modernbert_curve.items() if accuracy < kai_accuracy]
-    above = [k for k, accuracy in modernbert_curve.items() if accuracy >= kai_accuracy]
+def _get_label_curve_title(modernbert_curve: Mapping[int, float], d3_accuracy: float) -> str:
+    below = [k for k, accuracy in modernbert_curve.items() if accuracy < d3_accuracy]
+    above = [k for k, accuracy in modernbert_curve.items() if accuracy >= d3_accuracy]
     if below and above and max(below) < min(above):
-        return f"ModernBERT passes zero-shot Kai between k = {max(below)} and k = {min(above)} labels per agent"
+        return f"ModernBERT passes zero-shot D3 between k = {max(below)} and k = {min(above)} labels per agent"
     return "Routing test accuracy vs labelled examples per agent"
 
 
@@ -255,7 +255,7 @@ def plot_threshold_costs(
     figure, ax = plt.subplots(figsize=(7.5, 4))
     for model, (probs, y) in validation.items():
         costs = [policy_cost(probs, y, t) for t in THRESHOLD_GRID]
-        style = "-" if "Kai" in model or "Qwen" in model else "--"
+        style = "-" if "D3" in model or "Qwen" in model else "--"
         ax.plot(
             THRESHOLD_GRID, costs, style, color=get_family_color(model), label=f"{model} (t = {thresholds[model]:.2f})"
         )

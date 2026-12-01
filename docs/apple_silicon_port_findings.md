@@ -1,5 +1,7 @@
 # Apple Silicon port: measurements and decisions
 
+> **Note.** This report describes the measured Apple Silicon port, when section 5 used Kai and D3 ran in a vllm-metal server. Section 5 now uses the official D3 nano in the notebook kernel. The Kai and D3-server numbers below are kept as a record.
+
 This file records what was measured when the workshop notebook was ported from a Colab T4 GPU to an Apple Silicon Mac, and why each setting was chosen.
 
 - Date: 2026-11-30.

@@ -15,8 +15,7 @@ from text_classification_workshop.metrics import expected_calibration_error, sel
 
 type Row = dict[str, float | int | str | None]
 
-KAI_ZERO_SHOT = "Kai 0.6B (zero-shot)"
-D3_ZERO_SHOT = "D3 nano 2.2B (zero-shot)"  # live rows only: it has no T4 reference run yet
+D3_ZERO_SHOT = "D3 nano 2.2B (zero-shot)"  # the reference row comes from an Apple Silicon run, not a T4
 LAYA_ZERO_SHOT = "Laya 421M (zero-shot)"
 GEMINI_DECISION_ZERO_SHOT = "Gemini Decision 1 (zero-shot)"  # hosted API, live rows only
 GEMINI_CHAT_ZERO_SHOT = "Gemini 3.5 Flash Lite (zero-shot, labels only)"  # hosted API, live rows only
@@ -26,7 +25,8 @@ DEFAULT_COLUMNS = (
     "p50_ms", "order_flip", "source",
 )  # fmt: skip
 
-# Full test sets, free Colab T4. order_flip and opaque_acc: first 100 test items. Laya has no code in the notebook.
+# Full test sets, free Colab T4, except the D3 rows (an Apple Silicon run, BF16 weights). order_flip and opaque_acc:
+# first 100 test items. Laya has no code in the notebook.
 with resources.files("text_classification_workshop.resources").joinpath("reference_results.csv").open() as _file:
     REFERENCE_RESULTS = pd.read_csv(_file).assign(source="reference")
 

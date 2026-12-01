@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from text_classification_workshop.data import Task
-from text_classification_workshop.scoreboard import KAI_ZERO_SHOT, Scoreboard, get_reference_metric
+from text_classification_workshop.scoreboard import D3_ZERO_SHOT, Scoreboard, get_reference_metric
 
 
 def test_add_scores_routing_with_none_recall_and_precision(route_task: Task) -> None:
@@ -21,8 +21,11 @@ def test_add_scores_routing_with_none_recall_and_precision(route_task: Task) -> 
     assert row["p50_ms"] == 1.0
 
 
+def test_reference_metric_returns_the_measured_value() -> None:
+    assert get_reference_metric("route", D3_ZERO_SHOT) == pytest.approx(0.826)
+
+
 def test_reference_metric_is_nan_when_it_was_not_measured() -> None:
-    assert get_reference_metric("route", KAI_ZERO_SHOT) == pytest.approx(0.72)
     assert math.isnan(get_reference_metric("route", "Qwen3.5 (zero-shot)"))
     assert math.isnan(get_reference_metric("route", "no such model"))
 

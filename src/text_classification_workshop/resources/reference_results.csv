@@ -5,8 +5,8 @@ route,TF-IDF + LR (176 labels),176,500,0.546,0.539,0.285,0.612,0.59,0.578,4.3,,,
 spam,ModernBERT (1000 labels),1000,400,0.930,0.837,0.053,0.978,,,25.0,,,
 route,ModernBERT (3010 labels),3010,500,0.866,0.874,0.075,0.955,0.72,0.973,21.5,,,
 route,"ModernBERT (176 labels, train_few)",176,500,0.558,0.566,0.179,0.608,0.44,0.657,21.8,,,
-spam,Kai 0.6B (zero-shot),0,400,0.855,0.685,0.202,0.881,,,183.2,0.06,0.80,
-route,Kai 0.6B (zero-shot),0,500,0.720,0.733,0.137,0.785,0.43,0.956,772.0,0.12,0.71,
+spam,D3 nano 2.2B (zero-shot),0,400,0.807,,,,,,50.0,,,"Apple Silicon run (BF16, vllm-metal), not a T4 run"
+route,D3 nano 2.2B (zero-shot),0,500,0.826,,,,,,156.0,,,"Apple Silicon run (BF16, vllm-metal), not a T4 run"
 spam,Laya 421M (zero-shot),0,400,0.968,0.916,0.092,0.991,,,47.4,0.01,,
 route,Laya 421M (zero-shot),0,500,0.288,0.227,0.298,0.325,0.44,0.233,53.4,0.68,,
 spam,Qwen3.5 (zero-shot),0,,,,,,,,,,,PLACEHOLDER: not measured yet
