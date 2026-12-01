@@ -11,8 +11,8 @@ import mlx.core as mx
 import numpy as np
 from mlx_lm import load
 
-from text_classification_workshop.config import LETTERS, MODEL_REVISIONS
 from text_classification_workshop.data import Option
+from text_classification_workshop.reference_run import LETTERS, MODEL_REVISIONS
 
 type ChatMessages = Callable[[str, list[Option], str], list[dict[str, str]]]
 type LetterProbs = Callable[[np.ndarray, list[int]], np.ndarray]

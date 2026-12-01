@@ -5,6 +5,7 @@
 - `notebooks/workshop_tutor.ipynb` is the single source of truth of the workshop. Edit only this notebook.
 - `notebooks/workshop.ipynb` is generated from it by `make notebooks`. Never edit it by hand.
 - `src/text_classification_workshop/` holds the notebook's plumbing: data, metrics, self-checks, scoreboard, plots. The teaching code (models, prompts, TODOs) stays in the notebook, so participants can read it.
+- `config.py` holds the values that the organisers can tune (models, servers, API, run limits, names of the environment variables). `reference_run.py` holds the values fixed by the measured reference runs (pinned revisions, test-set md5 values, task definition, label curve). `reference_run.py` imports `config.py`, never the other way round.
 - `scripts/make_participant_notebook.py` is a dev tool. It is not part of the package that Colab installs.
 - The package has no global state. Helpers get the tasks (`SPAM_TASK`, `ROUTE_TASK`), the `Scoreboard` (`board`) and the run mode as arguments.
 - The package must keep running on Google Colab: no new heavy dependencies, lower version bounds only, and `torch` / `transformers` stay optional (`gpu` extra; Colab has them preinstalled).

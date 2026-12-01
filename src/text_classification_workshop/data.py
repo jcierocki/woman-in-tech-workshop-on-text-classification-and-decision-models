@@ -12,7 +12,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_predict
 from sklearn.svm import LinearSVC
 
-from text_classification_workshop.config import (
+from text_classification_workshop.reference_run import (
     BANKING77_DATASET,
     CFG,
     DATASET_REVISIONS,

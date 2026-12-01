@@ -12,7 +12,6 @@ from text_classification_workshop.config import (
     D3_MAX_TOKENS,
     D3_REPO,
     D3_SERVED_NAME,
-    MODEL_REVISIONS,
     MODEL_SERVER_PORT,
     QWEN_MLX_BUILDS,
     QWEN_MLX_DEFAULT_BUILD,
@@ -20,6 +19,7 @@ from text_classification_workshop.config import (
     QWEN_SERVER_MAX_TOKENS,
     QWEN_SERVER_TOP_LOGPROBS,
 )
+from text_classification_workshop.reference_run import MODEL_REVISIONS
 
 _MIB = 1024 * 1024
 # The default cache takes most of the free memory (12 GB measured). D3 needs no cache between requests.

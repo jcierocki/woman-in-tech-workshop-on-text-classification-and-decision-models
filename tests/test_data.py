@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from text_classification_workshop.config import TaskConfig
 from text_classification_workshop.data import (
     Option,
     Task,
@@ -13,6 +12,7 @@ from text_classification_workshop.data import (
     reference_subset_k,
     select_validation_items,
 )
+from text_classification_workshop.reference_run import TaskConfig
 from text_classification_workshop.zero_shot import predict_canonical
 
 _WORDS = ["card", "transfer", "top", "up", "pending", "declined", "fee", "cash", "pin", "rate", "account", "refund"]

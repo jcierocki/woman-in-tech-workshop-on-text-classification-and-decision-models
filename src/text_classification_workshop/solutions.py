@@ -5,8 +5,8 @@ from collections.abc import Sequence
 import numpy as np
 from sklearn.model_selection import StratifiedKFold
 
-from text_classification_workshop.config import COSTS, LETTERS
 from text_classification_workshop.data import Option
+from text_classification_workshop.reference_run import COSTS, LETTERS
 from text_classification_workshop.tfidf import tfidf_pipe
 
 

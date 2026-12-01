@@ -10,8 +10,8 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
-from text_classification_workshop.config import CURVE_K, THRESHOLD_GRID
 from text_classification_workshop.data import Task
+from text_classification_workshop.reference_run import CURVE_K, THRESHOLD_GRID
 from text_classification_workshop.scoreboard import (
     KAI_ZERO_SHOT,
     REFERENCE_RESULTS,

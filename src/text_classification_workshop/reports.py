@@ -13,11 +13,11 @@ import pandas as pd
 from IPython.display import Code, display
 from sklearn.metrics import f1_score
 
-from text_classification_workshop.config import CURVE_K, THRESHOLD_GRID, VAL_K
 from text_classification_workshop.data import Task, select_validation_items
 from text_classification_workshop.exercises import print_check_result, value_or_placeholder
 from text_classification_workshop.metrics import apply_temperature, expected_calibration_error, fit_temperature
 from text_classification_workshop.plots import plot_reliability, plot_threshold_costs
+from text_classification_workshop.reference_run import CURVE_K, THRESHOLD_GRID, VAL_K
 from text_classification_workshop.scoreboard import (
     D3_ZERO_SHOT,
     GEMINI_CHAT_ZERO_SHOT,

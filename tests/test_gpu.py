@@ -8,7 +8,8 @@ import pytest
 from serve_model import build_server_command
 
 from text_classification_workshop import gpu, model_server
-from text_classification_workshop.config import D3_REPO, MODEL_REVISIONS, QWEN_MLX_BUILDS
+from text_classification_workshop.config import D3_REPO, QWEN_MLX_BUILDS, RUN_MODE_ENV_VAR
+from text_classification_workshop.reference_run import MODEL_REVISIONS
 
 
 class _DecisionServerHandler(BaseHTTPRequestHandler):
@@ -78,28 +79,28 @@ def decision_server_url() -> Iterator[str]:
 
 @pytest.mark.parametrize("device", ["cuda", "mps"])
 def test_run_mode_is_kept_on_a_gpu(monkeypatch: pytest.MonkeyPatch, device: str) -> None:
-    monkeypatch.delenv(gpu.RUN_MODE_ENV_VAR, raising=False)
+    monkeypatch.delenv(RUN_MODE_ENV_VAR, raising=False)
     monkeypatch.setattr(gpu, "DEVICE", device)
 
     assert gpu.resolve_run_mode("full") == "full"
 
 
 def test_run_mode_falls_back_to_results_without_a_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(gpu.RUN_MODE_ENV_VAR, raising=False)
+    monkeypatch.delenv(RUN_MODE_ENV_VAR, raising=False)
     monkeypatch.setattr(gpu, "DEVICE", None)
 
     assert gpu.resolve_run_mode("full") == "results"
 
 
 def test_environment_variable_overrides_the_requested_run_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(gpu.RUN_MODE_ENV_VAR, "results")
+    monkeypatch.setenv(RUN_MODE_ENV_VAR, "results")
     monkeypatch.setattr(gpu, "DEVICE", "mps")
 
     assert gpu.resolve_run_mode("full") == "results"
 
 
 def test_unknown_run_mode_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(gpu.RUN_MODE_ENV_VAR, "fast")
+    monkeypatch.setenv(RUN_MODE_ENV_VAR, "fast")
 
     with pytest.raises(ValueError, match="RUN_MODE must be one of"):
         gpu.resolve_run_mode("full")

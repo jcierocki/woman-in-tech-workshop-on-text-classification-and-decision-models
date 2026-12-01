@@ -10,7 +10,7 @@ from make_participant_notebook import (
 )
 from nbclient import NotebookClient
 
-from text_classification_workshop.gpu import RUN_MODE_ENV_VAR
+from text_classification_workshop.config import RUN_MODE_ENV_VAR
 
 pytestmark = pytest.mark.usefixtures("run_from_repository_root")
 

@@ -47,7 +47,7 @@ On an Apple Silicon Mac (`mps` device), three things differ from the T4:
    - The three TF-IDF accuracies print `same` (0.875 / 0.836 / 0.546).
    - The live numbers are close to the reference rows (`src/text_classification_workshop/resources/reference_results.csv`): ModernBERT k=8 / 32 / 150, Kai, Qwen3.5.
    - No cell prints `[failed]`. The teaching cells were restyled after the last measured run, and only a GPU run tests them.
-   - The revisions in `MODEL_REVISIONS` and `DATASET_REVISIONS` (`config.py`) are the versions you measured.
+   - The revisions in `MODEL_REVISIONS` and `DATASET_REVISIONS` (`reference_run.py`) are the versions you measured.
 4. Fill the two `Qwen3.5 (zero-shot)` rows of `reference_results.csv` with the full-test-set metrics, so that `"results"` mode shows them.
 5. Run the participant notebook once in `"results"` mode (CPU runtime) to check the fallback path.
 

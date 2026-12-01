@@ -22,15 +22,15 @@ from huggingface_hub import snapshot_download
 
 from text_classification_workshop.config import (
     ENCODER_REPO,
-    EXPECTED_ENV,
     KAI_REPO,
     LIMITS,
-    MODEL_REVISIONS,
     MODEL_SERVER_URL,
     QWEN_MLX_BUILDS,
     QWEN_SERVED_NAME,
+    RUN_MODE_ENV_VAR,
 )
 from text_classification_workshop.model_server import resolve_server_run_mode
+from text_classification_workshop.reference_run import EXPECTED_ENV, MODEL_REVISIONS
 
 # torch reads it at import time: an operator that MPS does not have then runs on the CPU instead of failing.
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
@@ -39,8 +39,6 @@ try:
     import torch
 except ImportError:  # local CPU-only setup without the `gpu` extra
     torch = None
-
-RUN_MODE_ENV_VAR = "WORKSHOP_RUN_MODE"
 
 
 class DeviceType(StrEnum):

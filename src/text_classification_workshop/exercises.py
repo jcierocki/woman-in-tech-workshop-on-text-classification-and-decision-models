@@ -7,9 +7,9 @@ from types import EllipsisType
 import numpy as np
 from sklearn.metrics import f1_score
 
-from text_classification_workshop.config import THRESHOLD_GRID
 from text_classification_workshop.data import Option, Task, reference_subset_k
 from text_classification_workshop.metrics import expected_calibration_error
+from text_classification_workshop.reference_run import THRESHOLD_GRID
 
 
 def with_reference_fallback[**P, R](
