@@ -127,7 +127,7 @@ Read from the installed `mlx-lm` and `vllm-metal` code, not measured:
 A colleague provided the data splits, result tables and research code of the T4 runs. Points that matter for the Mac path:
 
 - Qwen3.5-4B is measured on the T4: routing accuracy 0.752, spam accuracy 0.850. The two `Qwen3.5 (zero-shot)` rows of `reference_results.csv` are still placeholders.
-- Laya (421M) was fine-tuned and evaluated on a Mac (MPS, fp32). Zero-shot, it is the best spam model (0.968) and a poor router (0.288). It is not in the notebook code.
+- Laya (421M) was fine-tuned and evaluated on a Mac (MPS, fp32). Zero-shot, it is the best spam model (0.968) and a poor router (0.288). It is not in the notebook code. Section 10 measures it again: the 0.288 comes from a wider option budget than the default.
 - The package marks ModernBERT and Kai as "unverified off CUDA". Sections 2-4 above close this gap.
 - The package contains the exact data splits. They can remove the known spam md5 difference outside Colab.
 
@@ -210,7 +210,87 @@ Measured with the same calls, outside the notebook, one request at a time:
 - In the notebook both models are steps of sections 5 and 6. They run on every platform and need the API key `GEMINI_API_KEY` (Colab secrets, the environment, or a `.env` file). They use the first `api_n` items per task (200 in `"full"` mode), because a workshop shares the rate limit of one key.
 - In a notebook run in `"subset"` mode (50 items per task): Gemini Decision 1 took 29 s and Gemini 3.5 Flash Lite 55 s.
 
-## 10. Not done
+## 10. Laya on Apple Silicon
+
+Laya (`convaiinnovations/laya` at the reviewed revision `55cf4c4e`, ModernBERT-large + a 2-layer decision head, 421M) was measured again on an M5 Pro (24 GB) with `scripts/benchmark_laya.py` (`uv run --extra gpu --extra mlx --extra laya python scripts/benchmark_laya.py --help`). It runs the official `laya` package (0.4.37) on PyTorch MPS, an own MLX port (`scripts/laya_mlx.py`) on the GPU, and a Core ML export on the Neural Engine (ANE). All rows: full test sets (400 spam, 500 routing), batch size 1, order flip on the first 100 items, the package's temperatures.
+
+The spam test set md5 differs from the reference on this Mac (known difference, see section 7). The spam numbers still match the colleague's row exactly.
+
+### 10.1 Why routing failed: the option budget
+
+Laya puts all options into a budget of `head_max_len` = 192 tokens (`max_len` = 512 for the whole sequence). If the options do not fit, every option is cut to `(192 - 16) / n` tokens. Our 21 routing options have 1,054 tokens together, so each option keeps 8 tokens (the marker and about 7 tokens of `name: Handles customer requests about ...`). Two options get the same 8 tokens (20 of 21 distinct).
+
+Official package, PyTorch MPS:
+
+| Budget (`max_len` / `head_max_len`) | Option text | Tokens per option | Spam acc | Routing acc | Routing macro-F1 | Routing order flip | p50 routing |
+|---|---|---|---|---|---|---|---|
+| 512 / 192 (default) | full | 8 (cut) | 0.968 | 0.534 | 0.527 | 0.37 | 37 ms |
+| 512 / 192 | first sentence | 8 (cut) | 0.968 | 0.534 | 0.527 | 0.37 | 36 ms |
+| 512 / 192 | **name only** | not cut (130 tokens in total) | - | **0.598** | **0.606** | **0.19** | 33 ms |
+| 1024 / 512 | full | 23 (cut) | 0.968 | 0.290 | 0.228 | 0.68 | 80 ms |
+| 1024 / 512 | first sentence | not cut (361 tokens) | - | 0.234 | 0.087 | 0.06 | 65 ms |
+| 2048 / 1100 | full | not cut | 0.968 | 0.072 | 0.025 | 0.62 | 141 ms |
+
+- The colleague's reference row (routing 0.288, order flip 0.68, none precision 0.233) matches the 1024 / 512 run (0.290, 0.68, 0.237), not the default budget. The reference row was most likely measured with a wider budget.
+- A wider budget makes routing worse, not better. The model was trained with the 192-token budget. Longer option blocks are outside its training data.
+- "First sentence" gives the same result as "full" at the default budget, because the cut keeps only the first 7 tokens of both.
+- The best routing setup is option names only: 0.598 accuracy at the default budget. This is still far below D3 nano (0.826) and the fine-tuned models.
+- Spam does not depend on the budget: its 2 options have 38 tokens.
+
+### 10.2 Runtimes and weight formats
+
+The checkpoint stores its weights in FP16 (842 MB). Default budget, full option text:
+
+| Runtime | Weights | Spam acc | Routing acc | Routing order flip | p50 spam / routing | Memory |
+|---|---|---|---|---|---|---|
+| `laya` package, PyTorch MPS | package defaults | 0.968 | 0.534 | 0.37 | 42 / 37 ms | 2.07 GB MPS driver |
+| MLX, GPU | FP16 | 0.968 | 0.534 | 0.38 | 18 / 11 ms | 1.41 GB peak |
+| MLX, GPU | BF16 | 0.968 | 0.534 | 0.36 | 15 / 11 ms | 1.61 GB peak |
+| MLX, GPU | MXFP8 (encoder linears) | 0.960 | 0.532 | 0.38 | 16 / 16 ms | 1.14 GB peak |
+| MLX, GPU | affine 8-bit, group 64 (encoder linears) | 0.968 | 0.532 | 0.38 | 13 / 10 ms | 1.15 GB peak |
+| Core ML, ANE (`CPU_AND_NE`) | FP16 | 0.968 | 0.534 | 0.38 | 58 / 59 ms | not measured (705 MB program on disk) |
+| Core ML, GPU (`CPU_AND_GPU`) | FP16 | 0.968 | 0.536 | 0.38 | 18 / 19 ms | see section 10.5 |
+
+Names-only routing: MLX FP16 0.598 (order flip 0.19, 10 ms), MLX MXFP8 0.596 (0.24, 13 ms), Core ML ANE 0.596 (0.20, 58 ms).
+
+- MLX "peak" is `mx.get_peak_memory()` on the spam task, including the load. The MXFP8 and 8-bit builds keep the embeddings (51M parameters) and the decision head in FP16.
+- Parity with the official model (fp32 on CPU, first 50 items per task, raw option logits): MLX fp32 and FP16 agree on 100% of the decisions (largest logit difference 0.16 / 0.04). BF16 and the 8-bit builds agree on 94-96% of the routing items.
+- The MLX port is 3 times faster than the official package on MPS. The package does more work per call (hooks, act head, answer formatting); the split of the gain was not measured.
+- MXFP8 does not pay off for this model. It saves about 0.3 GB but is not faster, and it loses a little accuracy (spam 0.960, routing order flip 0.24 with names only). The encoder pass over 200-500 tokens is limited by compute, not by reading the weights, so smaller weights do not help. Affine 8-bit has the same memory and keeps the FP16 accuracy.
+- MLX does not use the ANE. Only Core ML can schedule work on it.
+
+### 10.3 Core ML and the Neural Engine
+
+- The `transformers` ModernBERT code does not convert (coremltools has no `new_ones` op, and it fails on the traced shape arithmetic). The script uses its own plain PyTorch forward over the same weights. It gives the same logits as the official model.
+- With the token embedding table inside the model, the ANE compiler fails (`ANECCompile() FAILED`). All 905 operations then run on the CPU (750 ms per item). With the embedding lookup outside the model (in NumPy) and additive float masks, Core ML places 879-884 of 909 operations on the ANE. The compiler still logs one `ANECCompile() FAILED` per model load, so a part of the graph may run elsewhere.
+- The Core ML model has a fixed input length, so every item is padded to 512 tokens. On the ANE, one item takes 58 ms. This is 5 times slower than MLX on the GPU, which computes only the real length (about 200-500 tokens). A model for shorter lengths, or `EnumeratedShapes`, could reduce this. This was not tested.
+- The marker positions are a fixed-size input. The package code uses 32 slots: unused slots are padded and their logits are dropped, so one program serves both tasks.
+
+### 10.4 Decision
+
+- MXFP8 and the ANE give no benefit for this model.
+- The package gets two runtimes (section 10.5): the official `laya` package (default, Colab) and Core ML on the GPU (Apple Silicon). The MLX port is a little faster (11-18 ms), but it is an own reimplementation of the model, so it stays an experiment in `scripts/laya_mlx.py`.
+- Even the best setup (names only, 0.598) is a poor router for our 21-option task. On spam, Laya stays the best zero-shot model (0.968).
+- The reference row `Laya 421M (zero-shot)` for routing (0.288) describes a wider budget than the default. It should be replaced with the default-budget or names-only result, or the row should state its budget. This needs a decision.
+
+### 10.5 Laya in the package
+
+- `laya_decision.py`: `load_laya_classifier()` returns the Core ML runtime on an Apple Silicon Mac (`laya_coreml.py`, `LAYA_COREML_COMPUTE_UNITS = "CPU_AND_GPU"`) and the official `laya` package elsewhere. Both have the `ZeroShotClassifier` call signature. Settings are in `config.py` (`LAYA_*`), the pinned revision in `reference_run.py`.
+- Extras: `laya` is in `gpu` (Colab does not have it preinstalled), `coremltools` is in `mlx` (Apple Silicon).
+- The first Core ML use exports the program (about 1 min) to `~/.cache/text-classification-workshop/laya-coreml/<revision>/`: one 705 MB program, the FP16 token embeddings (98 MB), the tokenizer and the temperatures. Later runs do not load the PyTorch model.
+- Measured with the package code, full test sets, fresh process:
+
+| Runtime | Spam acc | Routing acc (full / names only) | p50 spam / routing | Peak RSS, both tasks |
+|---|---|---|---|---|
+| `laya` package, PyTorch MPS | 0.968 | 0.534 / 0.598 | 40 / 37 ms | 3.36 GB |
+| Core ML, GPU, cache present | 0.968 | 0.536 / 0.596 | 18 / 19 ms | 2.47 GB |
+| Core ML, GPU, first run with export | 0.968 | 0.536 | 18 / 19 ms | 4.27 GB |
+
+- The data loading and the imports alone take 0.82 GB of RSS, so the model's share is about 1.65 GB (Core ML) against 2.54 GB (package).
+- An earlier version loaded one Core ML program per option count (3.33 GB for both tasks). The shared 32-slot program removed this.
+- Not tested: the package runtime on a Colab T4 (CUDA).
+
+## 11. Not done
 
 - The hosted Gemini steps were not run on Colab, and the Colab secrets path of the key was not tested (it needs Colab).
 - The hosted Gemini models have no reference rows, so `"results"` mode shows nothing for them.

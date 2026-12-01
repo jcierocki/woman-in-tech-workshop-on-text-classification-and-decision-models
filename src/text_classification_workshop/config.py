@@ -4,6 +4,7 @@ The values that must stay the same as in the measured reference runs are in `ref
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 
 QWEN_4B_REPO = "Qwen/Qwen3.5-4B"
 QWEN_2B_REPO = "Qwen/Qwen3.5-2B"
@@ -34,6 +35,15 @@ GEMINI_DECISION_MODEL = {"model": "gemini/gemini-decision-1"}  # a decision mode
 # A chat LLM: it returns no log-probabilities. Minimal reasoning: a one-letter answer needs no thinking tokens.
 GEMINI_CHAT_MODEL = {"model": "gemini/gemini-3.5-flash-lite", "reasoning_effort": "minimal"}
 ENCODER_REPO = "answerdotai/ModernBERT-base"
+# Laya: a zero-shot decision model (ModernBERT-large + decision head, 421M, FP16 weights). The checkpoint was trained
+# with all options in `head_max_len` tokens. A wider budget made routing worse (docs/apple_silicon_port_findings.md).
+LAYA_REPO = "convaiinnovations/laya"
+LAYA_MAX_LEN = 512
+LAYA_HEAD_MAX_LEN = 192
+# Apple Silicon: Core ML on the GPU. Measured on an M5 Pro: 18 ms per item, same accuracy as the package on MPS.
+# "CPU_AND_NE" (Neural Engine) gives the same answers but takes 58 ms per item.
+LAYA_COREML_COMPUTE_UNITS = "CPU_AND_GPU"
+LAYA_COREML_CACHE_DIR = Path.home() / ".cache" / "text-classification-workshop" / "laya-coreml"
 
 
 @dataclass(slots=True, frozen=True)

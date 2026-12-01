@@ -13,7 +13,8 @@ dev-gpu: uv-check
 	@test -d .venv || uv venv --prompt text-classification-workshop
 	uv sync --locked --extra gpu
 
-## Like `dev-gpu`, plus mlx-lm, to run Qwen3.5 inside the notebook kernel on an Apple Silicon Mac (`MAC_LLM`).
+## Like `dev-gpu`, plus mlx-lm, to run Qwen3.5 inside the notebook kernel on an Apple Silicon Mac (`MAC_LLM`),
+## and coremltools, to run Laya as a Core ML program.
 dev-mlx: uv-check
 	@test -d .venv || uv venv --prompt text-classification-workshop
 	uv sync --locked --extra gpu --extra mlx

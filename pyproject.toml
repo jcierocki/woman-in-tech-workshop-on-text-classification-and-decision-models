@@ -20,13 +20,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# GPU parts of the notebook (ModernBERT, D3 lite, Qwen3.5). Colab has them preinstalled, so the notebook does not install them.
+# GPU parts of the notebook (ModernBERT, D3 lite, Laya, Qwen3.5). Colab has torch, transformers and accelerate
+# preinstalled, so the notebook does not install them; `laya` is not preinstalled.
 gpu = [
     "accelerate>=1.0",
+    "laya>=0.4.37",
     "torch>=2.6",
     "transformers>=5.0",
 ]
+# Apple Silicon only: Qwen3.5 in the notebook kernel (mlx-lm) and Laya as a Core ML program (coremltools).
 mlx = [
+    "coremltools>=9.0 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
     "mlx-lm>=0.31 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
 ]
 
@@ -63,7 +67,7 @@ extra-paths = ["scripts"]
 
 [tool.ty.analysis]
 # Optional GPU dependencies (`gpu` extra): `make dev` does not install them, because torch is a large download.
-allowed-unresolved-imports = ["torch", "transformers", "mlx", "mlx_lm"]
+allowed-unresolved-imports = ["torch", "transformers", "mlx", "mlx_lm", "laya", "coremltools"]
 
 [tool.ruff]
 extend-exclude = [".jj"]
@@ -145,6 +149,9 @@ extend-safe-fixes = ["ANN204"]
 ]
 "**/exercises.py" = ["PLR2004"] # magic-value-comparison: the self-checks compare with known toy results
 "scripts/serve_model.py" = ["S606"] # start-process-with-no-shell: the script hands over to the fixed server command
+"scripts/benchmark_laya.py" = ["PLC0415"] # import-outside-toplevel: a backend imports MLX or Core ML only when selected
+# import-outside-toplevel: the optional `laya` package loads torch, and `laya_coreml` exists only on Apple Silicon.
+"**/laya_decision.py" = ["PLC0415"]
 # Teaching code: toy values are fine, the cells keep the loaded models in globals for later cells, the GPU
 # functions import the optional `transformers` when they run, and the install cell runs pip.
 # `zip(edges[:-1], edges[1:])` is the textbook form in the ECE solution.

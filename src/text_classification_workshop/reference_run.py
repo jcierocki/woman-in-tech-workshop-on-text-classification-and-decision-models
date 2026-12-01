@@ -10,6 +10,7 @@ import numpy as np
 from text_classification_workshop.config import (
     D3_REPO,
     ENCODER_REPO,
+    LAYA_REPO,
     QWEN_2B_REPO,
     QWEN_4B_REPO,
     QWEN_MLX_BUILDS,
@@ -26,6 +27,7 @@ MODEL_REVISIONS = {
     ENCODER_REPO: "8949b909ec900327062f0ebf497f51aef5e6f0c8",
     QWEN_4B_REPO: "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
     QWEN_2B_REPO: "15852e8c16360a2fea060d615a32b45270f8a8fc",
+    LAYA_REPO: "55cf4c4ebb4ebe31b2550e8bdf3bd21b99753851",  # `laya.PINNED_REVISIONS`, reviewed by the publisher
 }
 DATASET_REVISIONS = {
     SPAM_DATASET: "1916f66c89d52221ae33eb57d44498b4f3a5df22",
