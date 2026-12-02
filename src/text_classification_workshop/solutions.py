@@ -1,38 +1,24 @@
 """Reference answers of the TODOs (spoilers). The notebook uses them only when a TODO is not done or fails."""
 
+import math
+from collections import Counter
 from collections.abc import Sequence
 
 import numpy as np
-from sklearn.model_selection import StratifiedKFold
 
 from text_classification_workshop.data import Option
 from text_classification_workshop.reference_run import COSTS, LETTERS
-from text_classification_workshop.tfidf import tfidf_pipe
+from text_classification_workshop.tfidf import split_words
 
 
-def reference_macro_f1(y_true: np.ndarray, y_pred: np.ndarray, n_classes: int) -> float:
+def reference_macro_f1(y_true: Sequence[int], y_pred: Sequence[int], n_classes: int) -> float:
     f1_per_class = []
     for c in range(n_classes):
-        tp = np.sum((y_pred == c) & (y_true == c))
-        fp = np.sum((y_pred == c) & (y_true != c))
-        fn = np.sum((y_pred != c) & (y_true == c))
+        tp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if p == c and t == c)
+        fp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if p == c and t != c)
+        fn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if p != c and t == c)
         f1_per_class.append(2 * tp / (2 * tp + fp + fn) if (2 * tp + fp + fn) else 0.0)
-    return float(np.mean(f1_per_class))
-
-
-def reference_choose_c(
-    texts: list[str], y: np.ndarray, grid: Sequence[float], folds: int = 5
-) -> tuple[float, dict[float, float]]:
-    n_classes = int(y.max()) + 1
-    scores = {}
-    for c in grid:
-        fold_scores = []
-        for train_idx, val_idx in StratifiedKFold(n_splits=folds, shuffle=True, random_state=0).split(texts, y):
-            model = tfidf_pipe(c).fit([texts[i] for i in train_idx], y[train_idx])
-            predicted = model.predict([texts[i] for i in val_idx])
-            fold_scores.append(reference_macro_f1(y[val_idx], predicted, n_classes))
-        scores[c] = float(np.mean(fold_scores))
-    return max(scores, key=lambda c: scores[c]), scores
+    return sum(f1_per_class) / n_classes
 
 
 def reference_softmax_probs(logits: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -43,20 +29,16 @@ def reference_softmax_probs(logits: np.ndarray) -> tuple[np.ndarray, np.ndarray]
 
 
 def reference_flip_stats(p_fwd: np.ndarray, p_rev: np.ndarray) -> dict[str, float]:
-    flipped = p_fwd.argmax(1) != p_rev.argmax(1)
-    confidence = p_fwd.max(1)
+    confidence_flipped, confidence_stable = [], []
+    for forward, reverse in zip(p_fwd, p_rev, strict=True):
+        confidence = max(forward)
+        flipped = list(forward).index(confidence) != list(reverse).index(max(reverse))
+        (confidence_flipped if flipped else confidence_stable).append(confidence)
     return {
-        "flip_rate": float(flipped.mean()),
-        "conf_flipped": float(confidence[flipped].mean()) if flipped.any() else float("nan"),
-        "conf_stable": float(confidence[~flipped].mean()) if (~flipped).any() else float("nan"),
+        "flip_rate": len(confidence_flipped) / len(p_fwd),
+        "conf_flipped": sum(confidence_flipped) / len(confidence_flipped) if confidence_flipped else float("nan"),
+        "conf_stable": sum(confidence_stable) / len(confidence_stable) if confidence_stable else float("nan"),
     }
-
-
-def reference_make_opaque(options: list[Option]) -> list[Option]:
-    return [
-        option if option["name"] == "none" else Option(name=f"agent_{i + 1:02d}", description=option["description"])
-        for i, option in enumerate(options)
-    ]
 
 
 def reference_build_user_prompt(state: str, options: list[Option], question: str) -> str:
@@ -65,16 +47,49 @@ def reference_build_user_prompt(state: str, options: list[Option], question: str
 
 
 def reference_letter_probs(last_logits: np.ndarray, letter_ids: list[int]) -> np.ndarray:
-    return reference_softmax_probs(last_logits[:, letter_ids])[0]
+    return reference_softmax_probs(np.array([[row[i] for i in letter_ids] for row in last_logits]))[0]
+
+
+def reference_bin_stats(probs: np.ndarray, y: np.ndarray, low: float, high: float) -> tuple[int, float, float]:
+    """The items whose confidence is in (low, high]: how many, the share that is correct, the mean confidence."""
+    confidences, n_correct = [], 0
+    for row, label in zip(probs, y, strict=True):
+        confidence = max(row)
+        if low < confidence <= high:
+            confidences.append(confidence)
+            n_correct += list(row).index(confidence) == label
+    if not confidences:
+        return 0, 0.0, 0.0
+    return len(confidences), n_correct / len(confidences), sum(confidences) / len(confidences)
 
 
 def reference_policy_cost(probs: np.ndarray, y: np.ndarray, t: float) -> float:
     """Mean cost per message when every message with confidence below the threshold `t` goes to a human."""
-    to_human = probs.max(1) < t
-    correct = probs.argmax(1) == y
-    costs = np.where(to_human, COSTS["handoff"], np.where(correct, COSTS["correct"], COSTS["wrong"]))
-    return float(costs.mean())
+    total = 0.0
+    for row, label in zip(probs, y, strict=True):
+        confidence = max(row)
+        if confidence < t:
+            total += COSTS["handoff"]
+        elif list(row).index(confidence) == label:
+            total += COSTS["correct"]
+        else:
+            total += COSTS["wrong"]
+    return total / len(y)
 
 
-def reference_best_threshold(val_probs: np.ndarray, val_y: np.ndarray, grid: np.ndarray) -> float:
-    return float(grid[int(np.argmin([reference_policy_cost(val_probs, val_y, t) for t in grid]))])
+def reference_train_counts(texts: list[str], labels: list[int], n_classes: int) -> list[Counter[str]]:
+    counts: list[Counter[str]] = [Counter() for _ in range(n_classes)]
+    for text, label in zip(texts, labels, strict=True):
+        counts[label].update(split_words(text))
+    return counts
+
+
+def reference_predict_label(counts: list[Counter[str]], text: str) -> int:
+    vocabulary_size = len(set().union(*counts))
+    best_label, best_score = 0, -math.inf
+    for label, class_counts in enumerate(counts):
+        total_words = sum(class_counts.values())
+        score = sum(math.log((class_counts[word] + 1) / (total_words + vocabulary_size)) for word in split_words(text))
+        if score > best_score:
+            best_label, best_score = label, score
+    return best_label

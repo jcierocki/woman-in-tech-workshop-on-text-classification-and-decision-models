@@ -1,6 +1,7 @@
 """The exercise mechanism and the self-checks. An unfinished TODO never stops "Run all": a reference answer is used."""
 
 import functools
+from collections import Counter
 from collections.abc import Callable
 from types import EllipsisType
 
@@ -9,7 +10,6 @@ from sklearn.metrics import f1_score
 
 from text_classification_workshop.data import Option, Task, reference_subset_k
 from text_classification_workshop.metrics import expected_calibration_error
-from text_classification_workshop.reference_run import THRESHOLD_GRID
 
 
 def with_reference_fallback[**P, R](
@@ -109,28 +109,6 @@ def check_subsets(subset_k: Callable[[Task, int], np.ndarray], route: Task) -> N
     )
 
 
-def check_softmax(softmax_probs: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]]) -> None:
-    probs, predictions = softmax_probs(np.array([[1.0, 2.0, 3.0], [1000.0, 1001.0, 0.0]]))
-    probs = np.asarray(probs, float)
-    print_check_result(
-        probs.shape == (2, 3) and np.all(np.isfinite(probs)),
-        "finite, shape (2, 3) - even for logits of 1000",
-        "overflow? subtract the row maximum before exp",
-    )
-    print_check_result(np.allclose(probs.sum(1), 1), "every row sums to 1", "each row must sum to 1")
-    print_check_result(
-        list(np.asarray(predictions)) == [2, 1],
-        "predictions = argmax",
-        "the prediction is the column with the largest probability",
-    )
-    shifted_probs, _ = softmax_probs(np.array([[1.0, 2.0, 3.0]]) + 50)
-    print_check_result(
-        np.allclose(np.asarray(shifted_probs)[0], probs[0]),
-        "adding a constant to all logits changes nothing",
-        "softmax(z + c) must equal softmax(z)",
-    )
-
-
 def check_flip(flip_stats: Callable[[np.ndarray, np.ndarray], dict[str, float]]) -> None:
     p_forward = np.eye(4) * 0.7 + 0.075
     p_reversed = p_forward.copy()
@@ -145,25 +123,6 @@ def check_flip(flip_stats: Callable[[np.ndarray, np.ndarray], dict[str, float]])
         {"conf_flipped", "conf_stable"} <= set(stats),
         "returns conf_flipped and conf_stable",
         "also return the two mean confidences",
-    )
-
-
-def check_opaque(make_opaque: Callable[[list[Option]], list[Option]], options: list[Option]) -> None:
-    renamed = make_opaque(options)
-    print_check_result(len(renamed) == len(options), "same number of options", "keep every option")
-    print_check_result(
-        all(a["description"] == b["description"] for a, b in zip(renamed, options, strict=False)),
-        "descriptions unchanged",
-        "keep every description",
-    )
-    print_check_result(
-        renamed[-1]["name"] == "none"
-        and all(a["name"] != b["name"] for a, b in zip(renamed[:-1], options[:-1], strict=False)),
-        "agent names replaced, `none` kept",
-        "rename every agent, keep `none`",
-    )
-    print_check_result(
-        len({o["name"] for o in renamed}) == len(renamed), "names are unique", "option names must be unique"
     )
 
 
@@ -214,24 +173,6 @@ def check_letter_probs(letter_probs: Callable[[np.ndarray, list[int]], np.ndarra
     )
 
 
-def check_ece(ece: Callable[[np.ndarray, np.ndarray, int], float]) -> None:
-    rng = np.random.RandomState(0)
-    probs = rng.dirichlet(np.ones(5), size=400)
-    y = rng.randint(5, size=400)
-    found, expected = ece(probs, y, 15), expected_calibration_error(probs, y, 15)
-    print_check_result(
-        abs(found - expected) < 1e-9,
-        f"matches the reference ECE ({found:.4f}) on random data",
-        f"your ECE {found:.4f} differs from the reference {expected:.4f}: "
-        "bins (lo, hi], weight = share of items in the bin",
-    )
-    print_check_result(
-        abs(ece(np.eye(5)[y], y, 15)) < 1e-9,
-        "a perfectly confident, always-correct model has ECE 0",
-        "ECE must be 0 when confidence = accuracy = 1",
-    )
-
-
 _POLICY_PROBS = np.array([[0.9, 0.1], [0.6, 0.4], [0.3, 0.7], [0.55, 0.45]])
 _POLICY_Y = np.array([0, 1, 1, 0])  # the second item is wrong
 
@@ -249,10 +190,50 @@ def check_policy_cost(policy_cost: Callable[[np.ndarray, np.ndarray, float], flo
     )
 
 
-def check_best_threshold(best_threshold: Callable[[np.ndarray, np.ndarray, np.ndarray], float]) -> None:
-    threshold = best_threshold(_POLICY_PROBS, _POLICY_Y, THRESHOLD_GRID)
+def check_bin_stats(bin_stats: Callable[[np.ndarray, np.ndarray, float, float], tuple[int, float, float]]) -> None:
+    rng = np.random.RandomState(0)
+    probs = rng.dirichlet(np.ones(5), size=400)
+    y = rng.randint(5, size=400)
+    n_bins = 15
+    total = 0.0
+    for b in range(n_bins):
+        n_in_bin, accuracy, confidence = bin_stats(probs, y, b / n_bins, (b + 1) / n_bins)
+        total += n_in_bin / len(y) * abs(accuracy - confidence)
+    expected = expected_calibration_error(probs, y, n_bins)
     print_check_result(
-        threshold in THRESHOLD_GRID,
-        f"best_threshold returns a value from the grid ({threshold:.2f})",
-        "return one of the grid values",
+        abs(total - expected) < 1e-9,
+        f"the 15 bins add up to the reference ECE ({expected:.4f})",
+        f"the 15 bins give {total:.4f}, the reference ECE is {expected:.4f}: "
+        "a bin holds the items with low < confidence <= high, confidence = the largest probability",
+    )
+    n_in_bin, accuracy, confidence = bin_stats(np.array([[0.9, 0.1], [0.8, 0.2]]), np.array([0, 1]), 0.7, 1.0)
+    print_check_result(
+        (n_in_bin, accuracy) == (2, 0.5)
+        and abs(confidence - 0.85) < 1e-9
+        and bin_stats(np.array([[0.9, 0.1]]), np.array([0]), 0.0, 0.5) == (0, 0.0, 0.0),
+        "toy example: (2 items, accuracy 0.5, mean confidence 0.85); an empty bin gives (0, 0.0, 0.0)",
+        "return (number of items, share correct, mean confidence), and zeros for an empty bin",
+    )
+
+
+def check_naive_bayes(
+    train_counts: Callable[[list[str], list[int], int], list[Counter[str]]],
+    predict_label: Callable[[list[Counter[str]], str], int],
+) -> None:
+    texts = ["good great fine", "great nice good", "bad awful poor", "awful bad terrible"]
+    counts = train_counts(texts, [0, 0, 1, 1], 2)
+    print_check_result(
+        len(counts) == 2 and counts[0]["good"] == 2 and counts[1]["bad"] == 2 and counts[0]["bad"] == 0,
+        "counts: `good` appears twice in class 0, `bad` twice in class 1",
+        "train_counts returns one Counter per class with the word counts of that class's texts",
+    )
+    print_check_result(
+        predict_label(counts, "nice good") == 0 and predict_label(counts, "poor awful") == 1,
+        "predicts the class whose words fit best",
+        "for every class add up log((count + 1) / (total words + vocabulary size)) over the words of the text",
+    )
+    print_check_result(
+        predict_label(counts, "good zebra") == 0,
+        "a word that no class has seen does not break it",
+        "a word with count 0 must not give log(0): that is what the +1 is for",
     )

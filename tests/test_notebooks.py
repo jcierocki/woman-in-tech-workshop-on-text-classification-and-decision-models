@@ -45,7 +45,7 @@ def test_participant_notebook_contains_no_solution_or_tutor_note() -> None:
 
     for marker in ("BEGIN SOLUTION", "END SOLUTION", "### STUB", "Tutor notes"):
         assert marker not in text
-    assert text.count("raise NotImplementedError") == 11
+    assert text.count("raise NotImplementedError") == 9
 
 
 def test_committed_participant_notebook_is_up_to_date() -> None:

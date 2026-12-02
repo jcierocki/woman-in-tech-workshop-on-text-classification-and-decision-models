@@ -2,6 +2,7 @@
 
 import inspect
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import resources
@@ -188,18 +189,39 @@ def show_flip(flips: Mapping[str, tuple[np.ndarray, np.ndarray]], flip_stats: Fl
     )
 
 
-def show_opaque(probs_real_names: np.ndarray, probs_opaque_names: np.ndarray, model: str, route: Task) -> None:
-    y = route["test_y"][: len(probs_real_names)]
-    print(
-        f"{model} on the first {len(y)} routing items: real names acc {(probs_real_names.argmax(1) == y).mean():.2f} | "
-        f"opaque names acc {(probs_opaque_names.argmax(1) == y).mean():.2f} (small sample: a hint, not a measurement)"
-    )
-    reference_opaque = get_reference_metric("route", D3_ZERO_SHOT, "opaque_acc")
-    if not np.isnan(reference_opaque):
+def show_none_description(
+    probs_original: np.ndarray, probs_mine: np.ndarray, y: np.ndarray, route: Task, model: str
+) -> None:
+    """Compare the original `none` description with yours on validation messages (never on test)."""
+    for name, probs in (("original description", probs_original), ("your description", probs_mine)):
+        predictions = probs.argmax(1)
+        is_none = y == route["none_idx"]
         print(
-            f"reference: D3 opaque-name accuracy {reference_opaque:.2f} on the first 100 routing items "
-            f"(full-test accuracy {get_reference_metric('route', D3_ZERO_SHOT):.2f})"
+            f"{model}, {name:<20}: accuracy {(predictions == y).mean():.2f} | `none` recall "
+            f"{(predictions[is_none] == route['none_idx']).mean():.2f} | says `none` for "
+            f"{100 * (predictions == route['none_idx']).mean():.0f}% of the {len(y)} validation messages "
+            f"(true share: {100 * is_none.mean():.0f}%)"
         )
+    print("small sample: a hint, not a measurement. If you keep rewriting until this goes up, you tune on validation.")
+
+
+def run_own_curve(
+    subset_k: Callable[[Task, int], np.ndarray],
+    train_counts: Callable[[list[str], list[int], int], list[Counter[str]]],
+    predict_label: Callable[[list[Counter[str]], str], int],
+    route: Task,
+) -> dict[int, float]:
+    """Your classifier on the routing label curve: train on k examples per agent, report the test accuracy."""
+    curve = {}
+    for k in CURVE_K:
+        indices = subset_k(route, k)
+        counts = train_counts(
+            [route["train_text"][i] for i in indices], [int(route["train_y"][i]) for i in indices], len(route["labels"])
+        )
+        predictions = [predict_label(counts, text) for text in route["test_text"]]
+        curve[k] = float(sum(p == y for p, y in zip(predictions, route["test_y"], strict=True)) / len(predictions))
+        print(f"your naive Bayes, k={k:3d}: test acc {curve[k]:.3f}")
+    return curve
 
 
 def show_qwen(qwen_run: Mapping[str, Any], flip_stats: FlipStats, tasks: Mapping[str, Task], board: Scoreboard) -> None:

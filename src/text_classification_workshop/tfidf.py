@@ -1,5 +1,6 @@
 """TF-IDF + logistic regression: the baseline every bigger model has to beat."""
 
+import re
 import time
 
 import numpy as np
@@ -8,6 +9,11 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
 
 from text_classification_workshop.gpu import measure_latency_ms
+
+
+def split_words(text: str) -> list[str]:
+    """The lower-case words of a text. Used by the naive Bayes classifier that the participants write."""
+    return re.findall(r"\w+", text.lower())
 
 
 def tfidf_pipe(c: float = 10) -> Pipeline:

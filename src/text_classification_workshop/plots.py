@@ -24,7 +24,14 @@ plt.rcParams.update({
     "legend.fontsize": 10, "axes.spines.top": False, "axes.spines.right": False, "figure.facecolor": "white",
     "axes.facecolor": "white", "savefig.facecolor": "white",
 })  # fmt: skip
-FAMILY_COLORS = {"TF-IDF": "#555555", "ModernBERT": "#0072B2", "D3": "#D55E00", "Qwen": "#009E73", "Laya": "#CC79A7"}
+FAMILY_COLORS = {
+    "TF-IDF": "#555555",
+    "ModernBERT": "#0072B2",
+    "D3": "#D55E00",
+    "Qwen": "#009E73",
+    "Laya": "#CC79A7",
+    "Naive Bayes": "#7B3294",
+}
 SPLIT_COLORS = {"train_full": "#BBBBBB", "train_few": "#E69F00", "test": "#56B4E9"}
 _MIN_ITEMS_PER_RELIABILITY_BIN = 5  # fewer items per bin are noise
 _LABEL_HEIGHT = 0.02  # in accuracy units: labels closer than this overlap
@@ -159,6 +166,7 @@ def show_label_curve(
     curve_modernbert: Mapping[int, float],
     prediction: Mapping[int, float],
     zero_shot: Mapping[str, float],
+    curve_own: Mapping[int, float] | None = None,
 ) -> None:
     """Routing test accuracy vs labelled examples per agent. `zero_shot` models are horizontal lines."""
     reference_modernbert = {
@@ -179,6 +187,11 @@ def show_label_curve(
     )
     if curve_modernbert:
         ax.plot(list(curve_modernbert), list(curve_modernbert.values()), "o-", color=FAMILY_COLORS["ModernBERT"], ms=8)
+    if curve_own:
+        ax.plot(list(curve_own), list(curve_own.values()), "D-", color=FAMILY_COLORS["Naive Bayes"], ms=6)
+        ax.text(
+            label_x, list(curve_own.values())[-1], "your naive Bayes", color=FAMILY_COLORS["Naive Bayes"], va="center"
+        )
     last_modernbert = list(curve_modernbert.values())[-1] if curve_modernbert else reference_modernbert[150]
     who = "you; hollow = reference" if curve_modernbert else "reference run"
     ax.text(label_x, last_modernbert + 0.02, f"ModernBERT ({who})", color=FAMILY_COLORS["ModernBERT"], va="center")

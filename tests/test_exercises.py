@@ -2,26 +2,23 @@
 
 from collections.abc import Callable
 
-import numpy as np
 import pytest
 
 from text_classification_workshop import exercises, solutions
 from text_classification_workshop.data import Task, reference_subset_k
-from text_classification_workshop.metrics import expected_calibration_error
 
 
 @pytest.mark.parametrize(
     "run_check",
     [
         lambda: exercises.check_macro_f1(solutions.reference_macro_f1),
-        lambda: exercises.check_softmax(solutions.reference_softmax_probs),
+        lambda: exercises.check_naive_bayes(solutions.reference_train_counts, solutions.reference_predict_label),
         lambda: exercises.check_flip(solutions.reference_flip_stats),
         lambda: exercises.check_letter_probs(solutions.reference_letter_probs),
-        lambda: exercises.check_ece(expected_calibration_error),
+        lambda: exercises.check_bin_stats(solutions.reference_bin_stats),
         lambda: exercises.check_policy_cost(solutions.reference_policy_cost),
-        lambda: exercises.check_best_threshold(solutions.reference_best_threshold),
     ],
-    ids=["3.1 macro-F1", "4.2 softmax", "5.1 flip", "6.2 letter probs", "7.1 ECE", "7.2 cost", "7.2 threshold"],
+    ids=["3.1 macro-F1", "4.2 naive Bayes", "5.1 flip", "6.2 letter probs", "7.1 bin stats", "7.2 cost"],
 )
 def test_reference_answer_passes_its_self_check(
     capsys: pytest.CaptureFixture[str], run_check: Callable[[], None]
@@ -37,10 +34,9 @@ def test_reference_answer_passes_its_self_check(
     "run_check",
     [
         lambda route: exercises.check_subsets(reference_subset_k, route),
-        lambda route: exercises.check_opaque(solutions.reference_make_opaque, route["options"]),
         lambda route: exercises.check_prompt(solutions.reference_build_user_prompt, route),
     ],
-    ids=["4.1 subsets", "5.2 opaque names", "6.1 prompt"],
+    ids=["4.1 subsets", "6.1 prompt"],
 )
 def test_reference_answer_passes_its_self_check_on_a_routing_task(
     capsys: pytest.CaptureFixture[str], route_task: Task, run_check: Callable[[Task], None]
@@ -56,16 +52,6 @@ def test_wrong_macro_f1_gets_a_hint(capsys: pytest.CaptureFixture[str]) -> None:
     exercises.check_macro_f1(lambda *_: 0.5)
 
     assert "[check]" in capsys.readouterr().out
-
-
-def test_reference_choose_c_returns_one_score_per_value_of_the_grid() -> None:
-    texts = [f"spam offer {i}" for i in range(20)] + [f"meeting notes {i}" for i in range(20)]
-    y = np.array([1] * 20 + [0] * 20)
-
-    best, scores = solutions.reference_choose_c(texts, y, grid=[0.1, 10], folds=2)
-
-    assert set(scores) == {0.1, 10}
-    assert best in scores
 
 
 def _double(x: int) -> int:
