@@ -7,7 +7,7 @@
 | 0-1 Why, setup | 4 | - | ~1 min + model downloads in the background |
 | 2 Data | 3 | 2.1 | ~1.5 min |
 | 3 Baselines and the right metric | 9 | 3.1 macro-F1 (3.2 cross-validation is given) | ~1.5 min (CPU) |
-| 4 Labels decide: the label curve | 10 | 4.1 subsets, 4.2 your own naive Bayes, 4.3 | ~6 min |
+| 4 Labels decide: the label curve | 10 | 4.1 subsets, 4.2 your own naive Bayes (optional), 4.3 | ~6 min |
 | 5 A zero-shot decision model (D3 lite) | 10 | 5.1 order flip, 5.2 the `none` description | not measured yet, launch, then keep working |
 | 6 A small chat LLM as a classifier | 8 | 6.1 the prompt, 6.2 letters to probabilities | ~11 min, launch, then keep working |
 | 7 Beyond accuracy: `none`, confidence, cost | 10 | 7.1 one ECE bin, 7.2 cost of a threshold | seconds |

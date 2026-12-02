@@ -237,3 +237,9 @@ def check_naive_bayes(
         "a word that no class has seen does not break it",
         "a word with count 0 must not give log(0): that is what the +1 is for",
     )
+    unequal = train_counts([*texts, "bad bad bad awful poor terrible"], [0, 0, 1, 1, 1], 2)
+    print_check_result(
+        all(predict_label(unequal, text) == predict_label(unequal, text + " zebra") for text in ("nice good", "poor")),
+        "an unseen word does not change the answer, even when the classes have different sizes",
+        "ignore the words that are not in the vocabulary (no class has seen them)",
+    )

@@ -85,11 +85,12 @@ def reference_train_counts(texts: list[str], labels: list[int], n_classes: int) 
 
 
 def reference_predict_label(counts: list[Counter[str]], text: str) -> int:
-    vocabulary_size = len(set().union(*counts))
+    vocabulary = {word for class_counts in counts for word in class_counts}
+    words = [word for word in split_words(text) if word in vocabulary]  # a word that no class has seen says nothing
     best_label, best_score = 0, -math.inf
     for label, class_counts in enumerate(counts):
         total_words = sum(class_counts.values())
-        score = sum(math.log((class_counts[word] + 1) / (total_words + vocabulary_size)) for word in split_words(text))
+        score = sum(math.log((class_counts[word] + 1) / (total_words + len(vocabulary))) for word in words)
         if score > best_score:
             best_label, best_score = label, score
     return best_label

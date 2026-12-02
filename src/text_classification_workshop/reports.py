@@ -205,13 +205,13 @@ def show_none_description(
     print("small sample: a hint, not a measurement. If you keep rewriting until this goes up, you tune on validation.")
 
 
-def run_own_curve(
+def run_naive_bayes_curve(
     subset_k: Callable[[Task, int], np.ndarray],
     train_counts: Callable[[list[str], list[int], int], list[Counter[str]]],
     predict_label: Callable[[list[Counter[str]], str], int],
     route: Task,
 ) -> dict[int, float]:
-    """Your classifier on the routing label curve: train on k examples per agent, report the test accuracy."""
+    """Naive Bayes on the routing label curve: train on k examples per agent, report the test accuracy."""
     curve = {}
     for k in CURVE_K:
         indices = subset_k(route, k)
@@ -220,7 +220,7 @@ def run_own_curve(
         )
         predictions = [predict_label(counts, text) for text in route["test_text"]]
         curve[k] = float(sum(p == y for p, y in zip(predictions, route["test_y"], strict=True)) / len(predictions))
-        print(f"your naive Bayes, k={k:3d}: test acc {curve[k]:.3f}")
+        print(f"naive Bayes, k={k:3d}: test acc {curve[k]:.3f}")
     return curve
 
 
