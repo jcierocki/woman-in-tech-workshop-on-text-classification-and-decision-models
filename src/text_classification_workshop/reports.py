@@ -11,7 +11,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from IPython.display import Code, display
 from sklearn.metrics import f1_score
 
 from text_classification_workshop.data import Task, select_validation_items
@@ -42,8 +41,9 @@ _CALIBRATION_COLUMNS = (
 
 
 def show_code(*functions: Callable[..., Any]) -> None:
-    """Show the source of package functions, so that participants can read them."""
-    display(Code("\n\n".join(map(inspect.getsource, functions)), language="python"))
+    """Show the source of package functions, so that participants can read them. Plain text, not the highlighted HTML
+    of IPython's `Code`: in the dark theme of Colab that HTML shows light text on a light background."""
+    print("\n\n".join(map(inspect.getsource, functions)))
 
 
 def show_training_examples(spam: Task, route: Task) -> None:
