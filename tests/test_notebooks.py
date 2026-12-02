@@ -45,7 +45,7 @@ def test_participant_notebook_contains_no_solution_or_tutor_note() -> None:
 
     for marker in ("BEGIN SOLUTION", "END SOLUTION", "### STUB", "Tutor notes"):
         assert marker not in text
-    assert text.count("raise NotImplementedError") == 9
+    assert text.count("#### TODO ####") == 2 * 9  # the function TODOs, two markers each
 
 
 def test_committed_participant_notebook_is_up_to_date() -> None:
@@ -88,4 +88,4 @@ def test_participant_notebook_runs_with_the_reference_answers(tmp_path: Path, mo
     assert "route test set md5 97872c08a65f54d06311d4a08690392f   same as the reference test set" in outputs
     assert "DIFFERENT" not in outputs
     assert "[TODO 3.1] not implemented yet" in outputs
-    assert "[TODO 2.1 not filled in]" in outputs
+    assert "[TODO 4.3 not filled in]" in outputs  # a value TODO that is left as `...` gets a placeholder

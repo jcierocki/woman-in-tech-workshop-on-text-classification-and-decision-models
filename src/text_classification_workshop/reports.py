@@ -349,10 +349,10 @@ def report_label_error_audit(verdict: Mapping[int, str] | EllipsisType | None, r
         print(f"   i={i:<4d} {text.splitlines()[0][:90]}")
 
 
-def show_recommendation(recommendation: Mapping[str, tuple[str, str]], guess: Mapping[str, str]) -> None:
+def show_recommendation(recommendation: Mapping[str, tuple[str, str]]) -> None:
     for scenario, (model, number) in recommendation.items():
         print(f"{scenario[:62]:<62} -> {model:<38} | {number}")
-    print("\nyour guess in section 2:", guess)
+    print("\nNow look again at the guess that you wrote in section 2.")
 
 
 def show_temperature_scaling(validation: Mapping[str, ValidationPredictions], route: Task) -> None:

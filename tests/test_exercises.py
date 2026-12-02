@@ -1,6 +1,8 @@
 """The reference answers must pass the self-checks that participants see, and the fallback must keep "Run all" going."""
 
+import inspect
 from collections.abc import Callable
+from types import EllipsisType
 
 import numpy as np
 import pytest
@@ -89,7 +91,8 @@ def test_fallback_runs_the_check_on_the_participant_function_when_the_cell_runs(
 
     exercises.with_reference_fallback("t.3", _double, check=checked.append)(unfinished)
 
-    assert checked == [unfinished]
+    assert len(checked) == 1
+    assert inspect.unwrap(checked[0]) is unfinished  # the check gets a guarded copy of the function
     assert capsys.readouterr().out == ""
 
 
@@ -129,3 +132,33 @@ def test_reference_naive_bayes_gives_the_same_answers_as_sklearn_multinomial_nb(
     theirs = model.predict(vectorizer.transform(test_texts)).tolist()
 
     assert ours == theirs
+
+
+type _Answer = EllipsisType | int | float | str | list | dict | tuple | np.ndarray | None
+
+
+def _reference_answer(_x: int) -> _Answer:
+    return 8
+
+
+@pytest.mark.parametrize(
+    "unfinished", [None, ..., [], {}, np.array([]), {"flip_rate": ...}, (..., 0.0, 0.0)], ids=lambda v: repr(v)[:20]
+)
+def test_fallback_is_used_when_the_stub_returns_nothing_or_dots(
+    capsys: pytest.CaptureFixture[str], unfinished: _Answer
+) -> None:
+    @exercises.with_reference_fallback("t.2", _reference_answer)
+    def stub(_x: int) -> _Answer:
+        return unfinished
+
+    assert stub(4) == 8
+    assert "not implemented yet" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("finished", [0, 0.0, "", (0, 0.0, 0.0), np.zeros(3), {"a": 0.0}], ids=repr)
+def test_a_finished_answer_is_never_replaced_by_the_reference(finished: _Answer) -> None:
+    @exercises.with_reference_fallback("t.3", _reference_answer)
+    def answer(_x: int) -> _Answer:
+        return finished
+
+    assert answer(4) is finished

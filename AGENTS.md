@@ -13,6 +13,7 @@
 ## Notebook rules
 
 - Mark solutions in code cells with `### BEGIN SOLUTION` / `### END SOLUTION`, followed by a `### STUB <code>` line for the participant version.
+- The stub of a function TODO is a pair of `#### TODO ####` lines with the shape of the answer between them (`return ...`, or the object with its type and `...`). Never `raise NotImplementedError`: a result that is `None`, `...` or empty counts as not done, and the reference answer is used.
 - Mark tutor notes in markdown cells with `<!-- BEGIN SOLUTION -->` / `<!-- END SOLUTION -->`.
 - A function TODO has a decorator: `@with_reference_fallback("3.1", reference_macro_f1, check=check_macro_f1)`. It runs the self-check when the cell runs, and later calls fall back to the reference answer if the function is not done. The reference answer has the same signature (parameter names and types) as the participant's function. Value TODOs use `value_or_placeholder(...)` where the value is used.
 - Every function in the notebook has type annotations (ruff enforces them). The transformers types (`PreTrainedModel`, `PreTrainedTokenizerBase`, `BatchEncoding`) are `None` on a CPU-only setup, so use only them, not `torch.*`, in the annotations of the GPU functions.

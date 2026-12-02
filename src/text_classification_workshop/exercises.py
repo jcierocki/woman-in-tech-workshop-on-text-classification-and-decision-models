@@ -2,7 +2,7 @@
 
 import functools
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import EllipsisType
 
 import numpy as np
@@ -12,16 +12,39 @@ from text_classification_workshop.data import Option, Task, reference_subset_k
 from text_classification_workshop.metrics import expected_calibration_error
 
 
+def _is_unfinished(result: object) -> bool:
+    """A TODO that is not done returns None, the `...` of its stub, a stub value that still holds `...` (a dict or a
+    tuple with `...` in it), or nothing at all (an empty list, dict or array)."""
+    if result is None or result is Ellipsis:
+        return True
+    if isinstance(result, dict):
+        return not result or any(value is Ellipsis for value in result.values())
+    if isinstance(result, (list, tuple, np.ndarray)):
+        return len(result) == 0 or any(item is Ellipsis for item in result)
+    return False
+
+
+def _raise_if_unfinished[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    @functools.wraps(function)
+    def guarded(*args: P.args, **kwargs: P.kwargs) -> R:
+        result = function(*args, **kwargs)
+        if _is_unfinished(result):
+            raise NotImplementedError
+        return result
+
+    return guarded
+
+
 def with_reference_fallback[**P, R](
     todo_id: str, reference_function: Callable[P, R], check: Callable[[Callable[P, R]], None] | None = None
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
-    """Decorator for the function of a TODO. It runs the self-check when the cell runs. Later calls that fail or
-    return None use the reference answer instead, and print a note once."""
+    """Decorator for the function of a TODO. It runs the self-check when the cell runs. Later calls that fail or are
+    not finished (see `_is_unfinished`) use the reference answer instead, and print a note once."""
 
     def decorate(participant_function: Callable[P, R]) -> Callable[P, R]:
         if check is not None:
             try:
-                check(participant_function)
+                check(_raise_if_unfinished(participant_function))
             except NotImplementedError:
                 print(f"  [TODO {todo_id}] not implemented yet: the notebook uses the reference answer")
             except Exception as e:
@@ -38,9 +61,9 @@ def with_reference_fallback[**P, R](
                     "is not implemented yet" if isinstance(e, NotImplementedError) else f"raised {type(e).__name__}"
                 )
             else:
-                if result is not None:
+                if not _is_unfinished(result):
                     return result
-                reason = "returned None"
+                reason = "is not implemented yet"
             if not fallback_reported:
                 fallback_reported = True
                 print(f"[TODO {todo_id}] your function {reason}: using the reference answer")
@@ -63,11 +86,11 @@ def print_check_result(passed: bool | np.bool_, ok_message: str, hint: str) -> N
     print(f"  [ok]    {ok_message}" if passed else f"  [check] {hint}")
 
 
-def check_macro_f1(macro_f1: Callable[[np.ndarray, np.ndarray, int], float]) -> None:
+def check_macro_f1(macro_f1: Callable[[Sequence[int], Sequence[int], int], float]) -> None:
     rng = np.random.RandomState(1)
     for n_classes, n in ((2, 50), (21, 300)):
         y_true, y_pred = rng.randint(n_classes, size=n), rng.randint(n_classes, size=n)
-        found = macro_f1(y_true, y_pred, n_classes)
+        found = macro_f1(y_true.tolist(), y_pred.tolist(), n_classes)
         expected = f1_score(y_true, y_pred, average="macro", labels=list(range(n_classes)), zero_division=0)
         print_check_result(
             abs(found - expected) < 1e-9,
