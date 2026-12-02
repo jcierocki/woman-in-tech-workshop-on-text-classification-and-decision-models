@@ -149,8 +149,9 @@ extend-safe-fixes = ["ANN204"]
 # functions import the optional `transformers` when they run, and the install cell runs pip.
 # `zip(edges[:-1], edges[1:])` is the textbook form in the ECE solution.
 "*.ipynb" = ["DOC", "PLR2004", "PLW0603", "PLC0415", "S603", "RUF007", "B905"]
-# The participant notebook imports names that only the participants' own TODO code uses.
-"notebooks/workshop.ipynb" = ["F401", "ARG001"]
+# The participant notebook imports names, and creates variables and loop variables, that only the participants' own TODO
+# code uses.
+"notebooks/workshop.ipynb" = ["F401", "F841", "ARG001", "B007"]
 
 [tool.ruff.lint.pydoclint]
 ignore-one-line-docstrings = false
