@@ -46,7 +46,7 @@ Both steps need the API key `GEMINI_API_KEY`:
 - Elsewhere: set the environment variable `GEMINI_API_KEY`, or copy `.env.sample` to `.env` in the folder where the notebook runs and put the key there.
 - Without a key, both steps print a note and are skipped.
 
-The steps use the first 200 items of each test set in `"full"` mode (`api_n` in `config.py`), because a workshop shares the rate limit of one key. [LiteLLM](https://docs.litellm.ai/) is the client library for these models and for the local model servers.
+The steps use the first 100 items of each test set in `"full"` mode (`api_n` in `config.py`), because a workshop shares the rate limit of one key. [LiteLLM](https://docs.litellm.ai/) is the client library for these models and for the local model servers.
 
 ## Run on an Apple Silicon Mac
 
@@ -54,7 +54,7 @@ The notebook also runs the models on an Apple Silicon Mac, on the `mps` device o
 
 1. Run `make dev-gpu` (see "Develop locally" below).
 2. Open a notebook with the `.venv` kernel and run the cells in order.
-3. D3 lite (section 5) runs inside the notebook kernel with `transformers`, like ModernBERT.
+3. D3 lite (section 5) runs inside the notebook kernel with `transformers`, like ModernBERT. Set `RUN_LOCAL_D3 = True` in the first code cell (and `RUN_LOCAL_QWEN = True` for Qwen3.5): both are off by default.
 4. For the Qwen3.5 step of section 6, install [vllm-metal](https://github.com/vllm-project/vllm-metal). The notebook calls a local model server for this step: run `make serve-qwen` before the Qwen3.5 cell and stop it with Ctrl+C after the cell. Without the server, the step prints a note and is skipped.
 
 Qwen3.5 options on a Mac:
