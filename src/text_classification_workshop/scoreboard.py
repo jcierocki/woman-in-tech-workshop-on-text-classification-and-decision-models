@@ -15,7 +15,7 @@ from text_classification_workshop.metrics import expected_calibration_error, sel
 
 type Row = dict[str, float | int | str | None]
 
-D3_ZERO_SHOT = "D3 nano 2.2B (zero-shot)"  # the reference row comes from an Apple Silicon run, not a T4
+D3_ZERO_SHOT = "D3 lite 0.85B (zero-shot)"
 LAYA_ZERO_SHOT = "Laya 421M (zero-shot)"
 GEMINI_DECISION_ZERO_SHOT = "Gemini Decision 1 (zero-shot)"  # hosted API, live rows only
 GEMINI_CHAT_ZERO_SHOT = "Gemini 3.5 Flash Lite (zero-shot, labels only)"  # hosted API, live rows only

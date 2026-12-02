@@ -20,7 +20,7 @@ BANKING77_DATASET = "PolyAI/banking77"
 
 # Commit SHAs of the Hugging Face repositories. D3 runs remote code (`trust_remote_code=True`), so it must be pinned.
 MODEL_REVISIONS = {
-    D3_REPO: "8198c9f763b046605b2f4827b4999971fa2c92c4",
+    D3_REPO: "6c01fba14e74f63b70e1ef442b0b6d1b934339d5",
     QWEN_MLX_BUILDS["mxfp8"]: "a34dd69c7f165c0db75d71061e1bd8f4aeb9eead",
     QWEN_MLX_BUILDS["mxfp4"]: "8e9cb97ec8ee0f6a04021220b7a6b5845353df56",
     ENCODER_REPO: "8949b909ec900327062f0ebf497f51aef5e6f0c8",

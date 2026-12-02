@@ -22,7 +22,7 @@ def test_add_scores_routing_with_none_recall_and_precision(route_task: Task) -> 
 
 
 def test_reference_metric_returns_the_measured_value() -> None:
-    assert get_reference_metric("route", D3_ZERO_SHOT) == pytest.approx(0.826)
+    assert get_reference_metric("route", D3_ZERO_SHOT) == pytest.approx(0.828)
 
 
 def test_reference_metric_is_nan_when_it_was_not_measured() -> None:

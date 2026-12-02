@@ -9,8 +9,10 @@ QWEN_4B_REPO = "Qwen/Qwen3.5-4B"
 QWEN_2B_REPO = "Qwen/Qwen3.5-2B"
 LLM_NAME = QWEN_4B_REPO  # measured on a free T4: 8.5 GB allocated / 13.3 GB reserved, ~0.8 s per routing item
 LLM_FALLBACK = QWEN_2B_REPO  # tried if LLM_NAME fails to load (not prefetched: 4.55 GB more)
-# Decision 3.0 nano (2.2B, BF16, remote code). It runs inside the notebook kernel with transformers, on CUDA or MPS.
-D3_REPO = "vllm-sr/d3-nano"
+# Decision 3.0 lite (0.85B, BF16, remote code, base model Qwen3.5-0.8B). It runs inside the notebook kernel with
+# transformers, on CUDA or MPS. The 2.2B `vllm-sr/d3-nano` has the same code and API, but its section 5 took about
+# 22 minutes on a T4.
+D3_REPO = "vllm-sr/d3-lite"
 # Apple Silicon: MLX builds of Qwen3.5-4B, already quantized. `make serve-qwen` serves one with vllm-metal.
 # Measured on an M5 Pro: mxfp8 = routing accuracy 0.758 at 5.7 GB of weights and activations (the T4 run: 0.752),
 # mxfp4 = 0.700 at 3.7 GB, for a Mac with 18 GB of memory or less.

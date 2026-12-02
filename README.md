@@ -10,7 +10,7 @@ You build and compare one model from each family, on the same two tasks and the 
 |---|---|---|
 | Classic baseline | TF-IDF + logistic regression | all you have (CPU, seconds) |
 | Fine-tuned encoder | ModernBERT-base (149M) | all you have (GPU, ~1 min per run) |
-| Zero-shot decision model | Decision 3.0 D3 nano (2.2B): state + question + options in, probabilities out | none, only option descriptions |
+| Zero-shot decision model | Decision 3.0 D3 lite (0.85B): state + question + options in, probabilities out | none, only option descriptions |
 | Small chat LLM, zero-shot | Qwen3.5-4B, scoring the option letters in one forward pass | none |
 
 - **Task A, spam (binary):** Enron emails as JSON `{subject, body}`. Train 1000 (50% spam), test 400 with only 10% spam.
@@ -54,7 +54,7 @@ The notebook also runs the models on an Apple Silicon Mac, on the `mps` device o
 
 1. Run `make dev-gpu` (see "Develop locally" below).
 2. Open a notebook with the `.venv` kernel and run the cells in order.
-3. D3 nano (section 5) runs inside the notebook kernel with `transformers`, like ModernBERT.
+3. D3 lite (section 5) runs inside the notebook kernel with `transformers`, like ModernBERT.
 4. For the Qwen3.5 step of section 6, install [vllm-metal](https://github.com/vllm-project/vllm-metal). The notebook calls a local model server for this step: run `make serve-qwen` before the Qwen3.5 cell and stop it with Ctrl+C after the cell. Without the server, the step prints a note and is skipped.
 
 Qwen3.5 options on a Mac:
@@ -67,7 +67,7 @@ What differs from the Colab T4 run:
 
 - ModernBERT trains in fp32. For long inputs (spam) it uses micro-batches with gradient accumulation, to keep the memory low.
 - Qwen3.5-4B runs as a quantized MLX build (in the vllm-metal server, or in the kernel with mlx-lm), not as the fp16 `transformers` model. E5 (the other Qwen3.5 size) is skipped.
-- D3 nano is an extra zero-shot decision model. It runs only when its server is up, so on Colab it is skipped.
+- D3 lite runs in the kernel in BF16, like on the T4, where it is emulated.
 - The Qwen3.5 server reuses the shared start of the prompts from its cache, so its latency is not comparable with the T4 row.
 - The scoreboard compares the live rows with the T4 reference rows. Accuracy is comparable. Latency is not.
 
@@ -77,10 +77,10 @@ Measured on an M5 Pro (24 GB), `RUN_MODE = "full"`, full test sets:
 |---|---|---|---|
 | ModernBERT label curve, routing (5 runs) | 5.6 min | 0.876 at k=150 | 0.866 |
 | ModernBERT on spam | 3.8 min | 0.925 | 0.930 |
-| D3 nano, both test sets (BF16 weights, measured earlier in a vllm-metal server) | - | spam 0.807, routing 0.826 | not measured |
+| D3 lite, both test sets (PyTorch reference kernels) | 9.2 min | spam 0.765, routing 0.828 | not measured |
 
 - The times and the peak memory of the other steps were measured before D3 replaced Kai in section 5: about 18 minutes for all model steps, and a peak of 9.3 GB for the notebook kernel.
-- The time and the memory of D3 in the kernel are not measured yet.
+- D3 lite in the kernel: 1.7 GB of GPU memory after loading and 2.9 GB at the peak. Its time and memory on a T4 are not measured yet.
 
 ## Develop locally
 
@@ -138,7 +138,7 @@ docs/tutor_guide.md         # timings, run modes, dry-run checklist
 | Enron-Spam | [`SetFit/enron_spam`](https://huggingface.co/datasets/SetFit/enron_spam), from Metsis et al., "Spam Filtering with Naive Bayes - Which Naive Bayes?" (CEAS 2006) | not stated on the dataset card |
 | Banking77 | [`PolyAI/banking77`](https://huggingface.co/datasets/PolyAI/banking77), Casanueva et al., "Efficient Intent Detection with Dual Sentence Encoders" (2020) | CC-BY-4.0 |
 | ModernBERT-base | [`answerdotai/ModernBERT-base`](https://huggingface.co/answerdotai/ModernBERT-base) | Apache-2.0 |
-| Decision 3.0 D3 nano 2.2B | [`vllm-sr/d3-nano`](https://huggingface.co/vllm-sr/d3-nano) (loads remote code: pinned to a commit in `reference_run.py`) | Apache-2.0 |
+| Decision 3.0 D3 lite 0.85B | [`vllm-sr/d3-lite`](https://huggingface.co/vllm-sr/d3-lite) (loads remote code: pinned to a commit in `reference_run.py`) | Apache-2.0 |
 | Qwen3.5-4B / 2B | [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B), [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) | Apache-2.0 |
 
 The notebook downloads the datasets and models from Hugging Face when it runs. This repository does not redistribute them, except 35 short test-set excerpts in `src/text_classification_workshop/resources/label_error_candidates.csv` (section 8).

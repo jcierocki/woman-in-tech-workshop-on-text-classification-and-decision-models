@@ -1,6 +1,6 @@
 # Apple Silicon port: measurements and decisions
 
-> **Note.** This report describes the measured Apple Silicon port, when section 5 used Kai and D3 ran in a vllm-metal server. Section 5 now uses the official D3 nano in the notebook kernel. The Kai and D3-server numbers below are kept as a record.
+> **Note.** This report describes the measured Apple Silicon port, when section 5 used Kai and D3 ran in a vllm-metal server. Section 5 now uses the official D3 nano in the notebook kernel. The Kai and D3-server numbers below are kept as a record. D3 lite (`vllm-sr/d3-lite`, BF16) in the kernel on MPS, both full test sets, with the PyTorch reference kernels of `transformers`: spam 0.765, routing 0.828; p50 270 ms and 859 ms per item; 9.2 minutes in total; 1.7 GB after loading and 2.9 GB at the peak.
 
 This file records what was measured when the workshop notebook was ported from a Colab T4 GPU to an Apple Silicon Mac, and why each setting was chosen.
 
