@@ -6,25 +6,21 @@ from types import EllipsisType
 
 import numpy as np
 import pytest
-from sklearn.feature_extraction.text import CountVectorizer
-from sklearn.naive_bayes import MultinomialNB
 
 from text_classification_workshop import exercises, solutions
 from text_classification_workshop.data import Task, reference_subset_k
-from text_classification_workshop.tfidf import split_words
 
 
 @pytest.mark.parametrize(
     "run_check",
     [
         lambda: exercises.check_macro_f1(solutions.reference_macro_f1),
-        lambda: exercises.check_naive_bayes(solutions.reference_train_counts, solutions.reference_predict_label),
         lambda: exercises.check_flip(solutions.reference_flip_stats),
         lambda: exercises.check_letter_probs(solutions.reference_letter_probs),
         lambda: exercises.check_bin_stats(solutions.reference_bin_stats),
         lambda: exercises.check_policy_cost(solutions.reference_policy_cost),
     ],
-    ids=["3.1 macro-F1", "4.2 naive Bayes", "5.1 flip", "6.2 letter probs", "7.1 bin stats", "7.2 cost"],
+    ids=["3.1 macro-F1", "5.1 flip", "6.2 letter probs", "7.1 bin stats", "7.2 cost"],
 )
 def test_reference_answer_passes_its_self_check(
     capsys: pytest.CaptureFixture[str], run_check: Callable[[], None]
@@ -111,27 +107,6 @@ def test_value_or_placeholder_replaces_only_an_unfilled_value(capsys: pytest.Cap
     assert exercises.value_or_placeholder(..., "t.5", placeholder={"a": 1}) == {"a": 1}
     assert exercises.value_or_placeholder({"b": 2}, "t.5", placeholder={}) == {"b": 2}
     assert capsys.readouterr().out.count("[TODO t.5 not filled in]") == 1
-
-
-def test_reference_naive_bayes_gives_the_same_answers_as_sklearn_multinomial_nb() -> None:
-    rng = np.random.RandomState(0)
-    vocabulary = [f"w{i}" for i in range(60)]
-    class_sizes = (5, 12, 30)  # different class sizes: the case where an unseen word could bias the answer
-    texts, labels = [], []
-    for label, size in enumerate(class_sizes):
-        favourites = rng.choice(vocabulary[:50], size=15, replace=False)
-        for _ in range(size):
-            texts.append(" ".join(rng.choice(favourites, size=6)) + " " + " ".join(rng.choice(vocabulary, size=3)))
-            labels.append(label)
-    test_texts = [" ".join(rng.choice([*vocabulary, "unseen_a", "unseen_b"], size=8)) for _ in range(200)]
-
-    counts = solutions.reference_train_counts(texts, labels, len(class_sizes))
-    ours = [solutions.reference_predict_label(counts, text) for text in test_texts]
-    vectorizer = CountVectorizer(analyzer=split_words)
-    model = MultinomialNB(alpha=1.0, fit_prior=False).fit(vectorizer.fit_transform(texts), labels)
-    theirs = model.predict(vectorizer.transform(test_texts)).tolist()
-
-    assert ours == theirs
 
 
 type _Answer = EllipsisType | int | float | str | list | dict | tuple | np.ndarray | None

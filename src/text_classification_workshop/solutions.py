@@ -1,14 +1,11 @@
 """Reference answers of the TODOs (spoilers). The notebook uses them only when a TODO is not done or fails."""
 
-import math
-from collections import Counter
 from collections.abc import Sequence
 
 import numpy as np
 
 from text_classification_workshop.data import Option
 from text_classification_workshop.reference_run import COSTS, LETTERS
-from text_classification_workshop.tfidf import split_words
 
 
 def reference_macro_f1(y_true: Sequence[int], y_pred: Sequence[int], n_classes: int) -> float:
@@ -75,22 +72,3 @@ def reference_policy_cost(probs: np.ndarray, y: np.ndarray, t: float) -> float:
         else:
             total += COSTS["wrong"]
     return total / len(y)
-
-
-def reference_train_counts(texts: list[str], labels: list[int], n_classes: int) -> list[Counter[str]]:
-    counts: list[Counter[str]] = [Counter() for _ in range(n_classes)]
-    for text, label in zip(texts, labels, strict=True):
-        counts[label].update(split_words(text))
-    return counts
-
-
-def reference_predict_label(counts: list[Counter[str]], text: str) -> int:
-    vocabulary = {word for class_counts in counts for word in class_counts}
-    words = [word for word in split_words(text) if word in vocabulary]  # a word that no class has seen says nothing
-    best_label, best_score = 0, -math.inf
-    for label, class_counts in enumerate(counts):
-        total_words = sum(class_counts.values())
-        score = sum(math.log((class_counts[word] + 1) / (total_words + len(vocabulary))) for word in words)
-        if score > best_score:
-            best_label, best_score = label, score
-    return best_label

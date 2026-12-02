@@ -2,7 +2,6 @@
 
 import inspect
 import time
-from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import resources
@@ -203,25 +202,6 @@ def show_none_description(
             f"(true share: {100 * is_none.mean():.0f}%)"
         )
     print("small sample: a hint, not a measurement. If you keep rewriting until this goes up, you tune on validation.")
-
-
-def run_naive_bayes_curve(
-    subset_k: Callable[[Task, int], np.ndarray],
-    train_counts: Callable[[list[str], list[int], int], list[Counter[str]]],
-    predict_label: Callable[[list[Counter[str]], str], int],
-    route: Task,
-) -> dict[int, float]:
-    """Naive Bayes on the routing label curve: train on k examples per agent, report the test accuracy."""
-    curve = {}
-    for k in CURVE_K:
-        indices = subset_k(route, k)
-        counts = train_counts(
-            [route["train_text"][i] for i in indices], [int(route["train_y"][i]) for i in indices], len(route["labels"])
-        )
-        predictions = [predict_label(counts, text) for text in route["test_text"]]
-        curve[k] = float(sum(p == y for p, y in zip(predictions, route["test_y"], strict=True)) / len(predictions))
-        print(f"naive Bayes, k={k:3d}: test acc {curve[k]:.3f}")
-    return curve
 
 
 def show_qwen(qwen_run: Mapping[str, Any], flip_stats: FlipStats, tasks: Mapping[str, Task], board: Scoreboard) -> None:

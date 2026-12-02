@@ -1,7 +1,6 @@
 """The exercise mechanism and the self-checks. An unfinished TODO never stops "Run all": a reference answer is used."""
 
 import functools
-from collections import Counter
 from collections.abc import Callable, Sequence
 from types import EllipsisType
 
@@ -236,33 +235,4 @@ def check_bin_stats(bin_stats: Callable[[np.ndarray, np.ndarray, float, float], 
         and bin_stats(np.array([[0.9, 0.1]]), np.array([0]), 0.0, 0.5) == (0, 0.0, 0.0),
         "toy example: (2 items, accuracy 0.5, mean confidence 0.85); an empty bin gives (0, 0.0, 0.0)",
         "return (number of items, share correct, mean confidence), and zeros for an empty bin",
-    )
-
-
-def check_naive_bayes(
-    train_counts: Callable[[list[str], list[int], int], list[Counter[str]]],
-    predict_label: Callable[[list[Counter[str]], str], int],
-) -> None:
-    texts = ["good great fine", "great nice good", "bad awful poor", "awful bad terrible"]
-    counts = train_counts(texts, [0, 0, 1, 1], 2)
-    print_check_result(
-        len(counts) == 2 and counts[0]["good"] == 2 and counts[1]["bad"] == 2 and counts[0]["bad"] == 0,
-        "counts: `good` appears twice in class 0, `bad` twice in class 1",
-        "train_counts returns one Counter per class with the word counts of that class's texts",
-    )
-    print_check_result(
-        predict_label(counts, "nice good") == 0 and predict_label(counts, "poor awful") == 1,
-        "predicts the class whose words fit best",
-        "for every class add up log((count + 1) / (total words + vocabulary size)) over the words of the text",
-    )
-    print_check_result(
-        predict_label(counts, "good zebra") == 0,
-        "a word that no class has seen does not break it",
-        "a word with count 0 must not give log(0): that is what the +1 is for",
-    )
-    unequal = train_counts([*texts, "bad bad bad awful poor terrible"], [0, 0, 1, 1, 1], 2)
-    print_check_result(
-        all(predict_label(unequal, text) == predict_label(unequal, text + " zebra") for text in ("nice good", "poor")),
-        "an unseen word does not change the answer, even when the classes have different sizes",
-        "ignore the words that are not in the vocabulary (no class has seen them)",
     )
