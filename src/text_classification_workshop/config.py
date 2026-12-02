@@ -62,14 +62,16 @@ class RunLimits:
     api_n: int | None  # test items per task for the hosted API models; None = the full test sets
 
 
-# "full": default on a T4 (~34 min of compute for the core). "subset": slow or small GPU.
-# "results": no model runs, the scoreboard shows the reference results.
+# "full": default on a T4. "subset": slow or small GPU. "results": no model runs, the scoreboard shows the reference
+# results. The local D3 lite and Qwen3.5 steps run only when the notebook flags RUN_LOCAL_D3 / RUN_LOCAL_QWEN are True.
+# "full" trains ModernBERT at 3 points of the label curve (~3.7 min on a T4), not at all of CURVE_K (~6 min).
 # `api_n` is below the full test sets because a workshop shares one API key and its rate limit (Gemini Decision 1,
-# tier 1: 1,000,000 tokens per minute; one full run of both test sets sends about 800,000 tokens).
+# tier 1: 1,000,000 tokens per minute; one full run of both test sets sends about 800,000 tokens). With 100 items per
+# task, one participant sends 200 requests per Gemini model. Lower it for a large room.
 LIMITS = {
     "full": RunLimits(
-        d3_spam_n=400, d3_route_n=500, d3_probe_n=100, val_n=300, modernbert_k=(8, 16, 32, 64, 150),
-        llm_n=None, llm_probe_n=100, llm_budget_s=600, llm=None, api_n=200,
+        d3_spam_n=400, d3_route_n=500, d3_probe_n=100, val_n=300, modernbert_k=(8, 32, 150),
+        llm_n=None, llm_probe_n=100, llm_budget_s=600, llm=None, api_n=100,
     ),
     "subset": RunLimits(
         d3_spam_n=100, d3_route_n=100, d3_probe_n=30, val_n=100, modernbert_k=(8, 32),

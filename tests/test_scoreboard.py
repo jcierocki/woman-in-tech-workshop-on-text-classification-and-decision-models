@@ -26,7 +26,7 @@ def test_reference_metric_returns_the_measured_value() -> None:
 
 
 def test_reference_metric_is_nan_when_it_was_not_measured() -> None:
-    assert math.isnan(get_reference_metric("route", "Qwen3.5 (zero-shot)"))
+    assert math.isnan(get_reference_metric("route", "Qwen3.5 (zero-shot)", "ece"))
     assert math.isnan(get_reference_metric("route", "no such model"))
 
 

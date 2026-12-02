@@ -45,9 +45,7 @@ def test_participant_notebook_contains_no_solution_or_tutor_note() -> None:
 
     for marker in ("BEGIN SOLUTION", "END SOLUTION", "### STUB", "Tutor notes"):
         assert marker not in text
-    assert (
-        text.count("#### TODO ####") == 2 * 7
-    )  # the function TODOs (3.1, 4.1, 5.1, 6.1, 6.2, 7.1, 7.2), two markers each
+    assert text.count("#### TODO ####") == 2 * 6  # the function TODOs (3.1, 5.1, 6.1, 6.2, 7.1, 7.2), two markers each
 
 
 def test_committed_participant_notebook_is_up_to_date() -> None:

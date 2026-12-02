@@ -8,6 +8,6 @@ route,"ModernBERT (176 labels, train_few)",176,500,0.558,0.566,0.179,0.608,0.44,
 spam,D3 lite 0.85B (zero-shot),0,400,0.765,0.629,0.072,0.834,,,269.9,,,"Apple Silicon run (MPS, transformers BF16), not a T4 run"
 route,D3 lite 0.85B (zero-shot),0,500,0.828,0.820,0.025,0.900,0.83,0.912,858.9,,,"Apple Silicon run (MPS, transformers BF16), not a T4 run"
 spam,Laya 421M (zero-shot),0,400,0.968,0.916,0.092,0.991,,,47.4,0.01,,
-route,Laya 421M (zero-shot),0,500,0.288,0.227,0.298,0.325,0.44,0.233,53.4,0.68,,
-spam,Qwen3.5 (zero-shot),0,,,,,,,,,,,PLACEHOLDER: not measured yet
-route,Qwen3.5 (zero-shot),0,,,,,,,,,,,PLACEHOLDER: not measured yet
+route,Laya 421M (zero-shot),0,500,0.534,0.527,,,,,37.0,0.37,,"default option budget (512 / 192 tokens), Apple Silicon run (MPS, laya package): accuracy, macro-F1, latency and order flip only"
+spam,Qwen3.5 (zero-shot),0,400,0.850,,,,,,,,,"Qwen3.5-4B fp16, T4: accuracy only; 230 ms per item in batches of 4"
+route,Qwen3.5 (zero-shot),0,500,0.752,,,,,,,0.19,,"Qwen3.5-4B fp16, T4: accuracy and order flip only; 810 ms per item in batches of 4"

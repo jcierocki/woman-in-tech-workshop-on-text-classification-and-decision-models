@@ -1,8 +1,7 @@
 """Tables and summaries around the TODOs of each notebook section. Plumbing: the teaching code is in the notebook."""
 
 import inspect
-import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import resources
 from types import EllipsisType
@@ -10,10 +9,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score
 
 from text_classification_workshop.data import Task, select_validation_items
-from text_classification_workshop.exercises import print_check_result, value_or_placeholder
+from text_classification_workshop.exercises import value_or_placeholder
 from text_classification_workshop.metrics import apply_temperature, expected_calibration_error, fit_temperature
 from text_classification_workshop.plots import plot_reliability, plot_threshold_costs
 from text_classification_workshop.reference_run import CURVE_K, THRESHOLD_GRID, VAL_K
@@ -80,25 +78,6 @@ def show_tfidf_reference(tfidf_runs: Mapping[str, dict], tasks: Mapping[str, Tas
         board.add(tasks[task_name], model, run["probs"], n_train, p50_ms=run["p50_ms"])
     check_tfidf_reproduces_reference(board)
     board.show(columns=["task", "model", "n_train", "acc", "macro_f1", "p50_ms", "source"])
-
-
-def show_cv(choose_c: Callable[..., tuple[float, dict]], spam: Task, grid: Sequence[float]) -> float:
-    """Choose C by cross-validation on TRAIN, then report the test macro-F1 once."""
-    start = time.time()
-    best_c, scores = choose_c(spam["train_text"], spam["train_y"], grid)
-    print(
-        f"cross-validated macro-F1 on TRAIN ({time.time() - start:.0f} s):", {c: round(s, 4) for c, s in scores.items()}
-    )
-    print_check_result(
-        best_c in grid and set(scores) == set(grid),
-        f"best C = {best_c}, one score per C",
-        "return (best_C, {C: score}) for every C in the grid",
-    )
-    probs = tfidf_fit_predict(spam["train_text"], spam["train_y"], spam["test_text"], 2, c=best_c)["probs"]
-    test_macro_f1 = f1_score(spam["test_y"], probs.argmax(1), average="macro")
-    reference = get_reference_metric("spam", "TF-IDF + LR", "macro_f1")
-    print(f"chosen C = {best_c} -> test macro-F1 {test_macro_f1:.3f} (reported once; C=10 reference: {reference:.3f})")
-    return best_c
 
 
 def run_tfidf_curve(

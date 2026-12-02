@@ -23,7 +23,6 @@ import numpy as np
 from huggingface_hub import snapshot_download
 
 from text_classification_workshop.config import (
-    D3_REPO,
     ENCODER_REPO,
     LIMITS,
     MODEL_SERVER_URL,
@@ -125,14 +124,23 @@ def run_gpu_step[**P, T](run_mode: str, name: str, step: Callable[P, T], *args: 
     return result
 
 
-def prefetch_models_in_background(run_mode: str, llm_name: str | None) -> None:
-    """Download the model weights while the participants work (ModernBERT ~26 s, Qwen3.5-4B ~110 s on Colab)."""
+def resolve_optional_run_mode(run_mode: str, enabled: bool, flag_name: str) -> str:
+    """The run mode of an optional local model: "results" (its reference rows stand in) unless its flag is True."""
+    if run_mode != "results" and not enabled:
+        print(f"{flag_name} = False: this local model does not run, its reference rows stand in.")
+        return "results"
+    return run_mode
+
+
+def prefetch_models_in_background(run_mode: str, optional_repos: Sequence[str | None] = ()) -> None:
+    """Download the model weights while the participants work (ModernBERT ~26 s, Qwen3.5-4B ~110 s on Colab).
+    `optional_repos`: the optional local models that will run (None = skipped)."""
     if run_mode == "results":
         return
 
     def download_all() -> None:
         try:
-            for repo in filter(None, (ENCODER_REPO, D3_REPO, llm_name)):
+            for repo in filter(None, (ENCODER_REPO, *optional_repos)):
                 start = time.time()
                 snapshot_download(repo, revision=MODEL_REVISIONS.get(repo))
                 print(f"\n[prefetch] {repo} in the local cache ({time.time() - start:.0f} s)")
