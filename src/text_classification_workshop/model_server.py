@@ -22,6 +22,8 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
 import litellm
 
+from text_classification_workshop.config import API_REQUEST_TIMEOUT_S
+
 litellm.suppress_debug_info = True
 litellm.num_retries = 0  # LiteLLM retries at once; `_call_with_retries` waits between the attempts
 
@@ -58,11 +60,13 @@ class SkippedRequests:
 
 
 def _call_with_retries[**P, R](call: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
-    """Call again after a short wait when the error can be temporary. The error of the last attempt is raised."""
+    """Call again after a short wait when the error can be temporary. The error of the last attempt is raised.
+    Each retry is printed, so that a wait for the rate limit does not look like a hung cell."""
     for wait_s in _RETRY_WAITS_S:
         try:
             return call(*args, **kwargs)
-        except API_REQUEST_ERRORS:
+        except API_REQUEST_ERRORS as error:
+            print(f"   request failed ({type(error).__name__}), retry in {wait_s:.0f} s")
             time.sleep(wait_s)
     return call(*args, **kwargs)
 
@@ -70,7 +74,9 @@ def _call_with_retries[**P, R](call: Callable[P, R], *args: P.args, **kwargs: P.
 def ask_decision_model(model: Mapping[str, str], state: str | dict | list, questions: dict[str, Any]) -> dict[str, Any]:
     """One request to a decision model (D3 on a local server, Gemini Decision 1, ...). Returns question id ->
     answer, e.g. `{"q": {"type": "choice", "choice": ..., "probabilities": {option: p}, "confidence": ...}}`."""
-    response = _call_with_retries(litellm.systemone, state=state, questions=questions, **model)
+    response = _call_with_retries(
+        litellm.systemone, state=state, questions=questions, timeout=API_REQUEST_TIMEOUT_S, **model
+    )
     return response.model_dump()["answers"]
 
 
@@ -90,6 +96,7 @@ def get_next_token_logprobs(
         logprobs=True,
         top_logprobs=top_logprobs,
         extra_body=dict(extra_body or {}),
+        timeout=API_REQUEST_TIMEOUT_S,
         **model,
     )
     # Without `stream=True` the result is a ModelResponse; LiteLLM annotates it as a union with the stream type.
@@ -115,6 +122,7 @@ def choose_option(
         messages=list(messages),
         max_tokens=64,
         response_format={"type": "json_schema", "json_schema": {"name": "answer", "schema": schema, "strict": True}},
+        timeout=API_REQUEST_TIMEOUT_S,
         **model,
     )
     # Without `stream=True` the result is a ModelResponse; LiteLLM annotates it as a union with the stream type.

@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 import numpy as np
+from tqdm.auto import tqdm
 
 from text_classification_workshop.data import Option, Task
 from text_classification_workshop.metrics import softmax
@@ -53,7 +54,7 @@ def run_zero_shot(
     perm = task["perm"] if perm is None else perm
     options = options or task["options"]
     probs, latencies_ms = [], []
-    for i, state in enumerate(states):
+    for i, state in enumerate(tqdm(states, desc=task["name"])):
         start = time.perf_counter()
         try:
             probs.append(predict_canonical(classifier, [state], options, task["question"], perm, batch_size=1)[0])

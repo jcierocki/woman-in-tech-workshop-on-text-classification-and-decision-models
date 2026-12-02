@@ -34,6 +34,9 @@ GEMINI_API_KEY_NAME = "GEMINI_API_KEY"
 GEMINI_DECISION_MODEL = {"model": "gemini/gemini-decision-1"}  # a decision model: probabilities for the options
 # A chat LLM: it returns no log-probabilities. Minimal reasoning: a one-letter answer needs no thinking tokens.
 GEMINI_CHAT_MODEL = {"model": "gemini/gemini-3.5-flash-lite", "reasoning_effort": "minimal"}
+# The time limit of one model request (hosted API or local server). The LiteLLM default is 6000 s, so a hung request
+# blocks a cell for 100 minutes. 60 s leaves room for the slow first request to a local server.
+API_REQUEST_TIMEOUT_S = 60.0
 ENCODER_REPO = "answerdotai/ModernBERT-base"
 # Laya: a zero-shot decision model (ModernBERT-large + decision head, 421M, FP16 weights). The checkpoint was trained
 # with all options in `head_max_len` tokens. A wider budget made routing worse (docs/apple_silicon_port_findings.md).
