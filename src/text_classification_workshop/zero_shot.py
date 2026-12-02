@@ -9,6 +9,7 @@ import numpy as np
 
 from text_classification_workshop.data import Option, Task
 from text_classification_workshop.metrics import softmax
+from text_classification_workshop.model_server import API_REQUEST_ERRORS, SkippedRequests
 
 type ZeroShotClassifier = Callable[[Sequence[str], list[Option], str], np.ndarray]
 
@@ -45,24 +46,44 @@ def run_zero_shot(
     states: Sequence[str],
     perm: Sequence[int] | None = None,
     options: list[Option] | None = None,
+    skipped: SkippedRequests | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """One item per call, so the time per item is the batch=1 latency. Returns (probabilities, ms per item)."""
+    """One item per call, so the time per item is the batch=1 latency. Returns (probabilities, ms per answered item).
+    With `skipped`, an item whose API request fails after the retries gets a row of NaN instead of stopping the run."""
     perm = task["perm"] if perm is None else perm
     options = options or task["options"]
     probs, latencies_ms = [], []
-    for state in states:
+    for i, state in enumerate(states):
         start = time.perf_counter()
-        probs.append(predict_canonical(classifier, [state], options, task["question"], perm, batch_size=1)[0])
+        try:
+            probs.append(predict_canonical(classifier, [state], options, task["question"], perm, batch_size=1)[0])
+        except API_REQUEST_ERRORS as error:
+            if skipped is None:
+                raise
+            skipped.skip_item(i, error)
+            probs.append(np.full(len(options), np.nan))
+            continue
+        if skipped is not None:
+            skipped.reset_failures_in_a_row()
         latencies_ms.append((time.perf_counter() - start) * 1000)
     return np.array(probs).reshape(len(states), len(options)), np.array(latencies_ms)
 
 
-def timed_zero_shot(classifier: ZeroShotClassifier, task: Task, states: Sequence[str]) -> dict:
+def timed_zero_shot(
+    classifier: ZeroShotClassifier, task: Task, states: Sequence[str], skipped: SkippedRequests | None = None
+) -> dict:
+    """`probs` holds the answered items only; `item_idx` = their positions in `states`."""
     start = time.time()
-    probs, latencies_ms = run_zero_shot(classifier, task, states)
+    probs, latencies_ms = run_zero_shot(classifier, task, states, skipped=skipped)
+    answered = ~np.isnan(probs).any(axis=1)
+    if not answered.any():
+        raise RuntimeError(f"{task['name']}: no item was answered")
     p50_ms = float(np.percentile(latencies_ms, 50))
-    print(f"   {task['name']}: {len(states)} test items in {time.time() - start:.0f} s (p50 {p50_ms:.0f} ms per item)")
-    return {"probs": probs, "p50_ms": p50_ms}
+    print(
+        f"   {task['name']}: {answered.sum()} of {len(states)} test items answered in {time.time() - start:.0f} s "
+        f"(p50 {p50_ms:.0f} ms per item)"
+    )
+    return {"probs": probs[answered], "item_idx": np.flatnonzero(answered), "p50_ms": p50_ms}
 
 
 def toy_decision(states: Sequence[str], options: list[Option], _question: str) -> np.ndarray:

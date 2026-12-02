@@ -9,7 +9,9 @@ import importlib
 import json
 import os
 import sys
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any, cast
 
 import httpx
@@ -21,13 +23,54 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 import litellm
 
 litellm.suppress_debug_info = True
-litellm.num_retries = 3  # a shared API key can hit its rate limit for a moment
+litellm.num_retries = 0  # LiteLLM retries at once; `_call_with_retries` waits between the attempts
+
+# Errors that can go away when we wait: the network, the rate limit of the shared API key, a busy server.
+API_REQUEST_ERRORS = (
+    litellm.exceptions.APIConnectionError,  # includes timeouts
+    litellm.exceptions.RateLimitError,
+    litellm.exceptions.InternalServerError,
+    litellm.exceptions.BadGatewayError,
+    litellm.exceptions.ServiceUnavailableError,
+)
+_RETRY_WAITS_S = (2.0, 5.0, 10.0)
+
+
+@dataclass(slots=True)
+class SkippedRequests:
+    """The items whose request still failed after the retries. One failure skips only that item, so one network
+    error does not lose a whole step. `max_in_a_row` failures in a row raise the error: then the network or the API
+    key is down, and waiting for every item would take very long."""
+
+    max_in_a_row: int = 5
+    items: list[int] = field(default_factory=list)
+    failures_in_a_row: int = 0
+
+    def skip_item(self, item: int, error: Exception) -> None:
+        self.items.append(item)
+        self.failures_in_a_row += 1
+        print(f"   item {item}: the request failed after the retries ({type(error).__name__}), item skipped")
+        if self.failures_in_a_row >= self.max_in_a_row:
+            raise error
+
+    def reset_failures_in_a_row(self) -> None:
+        self.failures_in_a_row = 0
+
+
+def _call_with_retries[**P, R](call: Callable[P, R], *args: P.args, **kwargs: P.kwargs) -> R:
+    """Call again after a short wait when the error can be temporary. The error of the last attempt is raised."""
+    for wait_s in _RETRY_WAITS_S:
+        try:
+            return call(*args, **kwargs)
+        except API_REQUEST_ERRORS:
+            time.sleep(wait_s)
+    return call(*args, **kwargs)
 
 
 def ask_decision_model(model: Mapping[str, str], state: str | dict | list, questions: dict[str, Any]) -> dict[str, Any]:
     """One request to a decision model (D3 on a local server, Gemini Decision 1, ...). Returns question id ->
     answer, e.g. `{"q": {"type": "choice", "choice": ..., "probabilities": {option: p}, "confidence": ...}}`."""
-    response = litellm.systemone(state=state, questions=questions, **model)
+    response = _call_with_retries(litellm.systemone, state=state, questions=questions, **model)
     return response.model_dump()["answers"]
 
 
@@ -39,7 +82,8 @@ def get_next_token_logprobs(
 ) -> dict[str, float]:
     """One chat request for a single token. Returns token -> log-probability for the `top_logprobs` most likely
     next tokens, without surrounding spaces. `extra_body` goes to the server as it is (vLLM options)."""
-    response = litellm.completion(
+    response = _call_with_retries(
+        litellm.completion,
         messages=list(messages),
         max_tokens=1,
         temperature=0,
@@ -66,7 +110,8 @@ def choose_option(
         "properties": {"answer": {"type": "string", "enum": list(choices)}},
         "required": ["answer"],
     }
-    response = litellm.completion(
+    response = _call_with_retries(
+        litellm.completion,
         messages=list(messages),
         max_tokens=64,
         response_format={"type": "json_schema", "json_schema": {"name": "answer", "schema": schema, "strict": True}},

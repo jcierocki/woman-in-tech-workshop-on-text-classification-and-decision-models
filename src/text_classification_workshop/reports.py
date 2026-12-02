@@ -125,8 +125,9 @@ def show_gemini_decision(run: Mapping[str, Any], tasks: Mapping[str, Task], boar
     for task_name in ("spam", "route"):
         if task_name in run:
             board.add(
-                tasks[task_name], GEMINI_DECISION_ZERO_SHOT, run[task_name]["probs"], 0, p50_ms=run[task_name]["p50_ms"]
-            )
+                tasks[task_name], GEMINI_DECISION_ZERO_SHOT, run[task_name]["probs"], 0,
+                item_idx=run[task_name]["item_idx"], p50_ms=run[task_name]["p50_ms"],
+            )  # fmt: skip
     board.show(
         columns=["task", "model", "n_train", "n", "acc", "macro_f1", "ece", "p50_ms", "source"],
         with_reference=True,
@@ -139,8 +140,9 @@ def show_gemini_chat(run: Mapping[str, Any], tasks: Mapping[str, Task], board: S
     for task_name in ("spam", "route"):
         if task_name in run:
             board.add_labels(
-                tasks[task_name], GEMINI_CHAT_ZERO_SHOT, run[task_name]["labels"], 0, p50_ms=run[task_name]["p50_ms"]
-            )
+                tasks[task_name], GEMINI_CHAT_ZERO_SHOT, run[task_name]["labels"], 0,
+                item_idx=run[task_name]["item_idx"], p50_ms=run[task_name]["p50_ms"],
+            )  # fmt: skip
             print(f"   {task_name}: {run[task_name]['n_invalid']} answers were not a valid option letter")
     board.show(
         columns=["task", "model", "n_train", "n", "acc", "macro_f1", "ece", "p50_ms", "source"],

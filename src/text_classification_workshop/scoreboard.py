@@ -43,11 +43,19 @@ class Scoreboard:
     probabilities: dict[tuple[str, str], np.ndarray] = field(default_factory=dict)
 
     def add(
-        self, task: Task, model: str, probs: np.ndarray, n_train: int, source: str = "live", **extra: float | str | None
+        self,
+        task: Task,
+        model: str,
+        probs: np.ndarray,
+        n_train: int,
+        source: str = "live",
+        item_idx: np.ndarray | None = None,
+        **extra: float | str | None,
     ) -> None:
-        """Score the test probabilities of a live run. `probs` may cover only the first test items."""
-        y = task["test_y"][: len(probs)]
-        self.add_labels(task, model, probs.argmax(1), n_train, source, **extra)
+        """Score the test probabilities of a live run. `probs` may cover only the first test items, or the test items
+        at the positions `item_idx` (a hosted API step that skipped some items)."""
+        y = _get_test_labels(task, len(probs), item_idx)
+        self.add_labels(task, model, probs.argmax(1), n_train, source, item_idx, **extra)
         self.rows[task["name"], model] |= {
             "ece": expected_calibration_error(probs, y),
             "sel_acc80": selective_accuracy(probs, y),
@@ -61,11 +69,12 @@ class Scoreboard:
         predictions: np.ndarray,
         n_train: int,
         source: str = "live",
+        item_idx: np.ndarray | None = None,
         **extra: float | str | None,
     ) -> None:
         """Score the predicted labels of a model that gives no probabilities: no ECE and no selective accuracy.
-        A prediction of -1 means "no valid answer" and counts as wrong."""
-        y = task["test_y"][: len(predictions)]
+        A prediction of -1 means "no valid answer" and counts as wrong. `item_idx`: see `add`."""
+        y = _get_test_labels(task, len(predictions), item_idx)
         row: Row = {
             "task": task["name"],
             "model": model,
@@ -119,6 +128,10 @@ class Scoreboard:
             if task == task_name and isinstance(accuracy := row.get("acc"), float):
                 accuracies.append(accuracy)
         return max(accuracies)
+
+
+def _get_test_labels(task: Task, n: int, item_idx: np.ndarray | None) -> np.ndarray:
+    return task["test_y"][:n] if item_idx is None else task["test_y"][item_idx]
 
 
 def check_tfidf_reproduces_reference(board: Scoreboard) -> None:
