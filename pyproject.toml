@@ -36,6 +36,7 @@ mlx = [
 
 [dependency-groups]
 dev = [
+    "iprogress>=0.4",
     "ipykernel>=7.0",
     "jupyterlab>=4.6.6",
     "nbclient>=0.10",

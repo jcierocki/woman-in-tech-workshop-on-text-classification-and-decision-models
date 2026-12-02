@@ -1414,6 +1414,18 @@ wheels = [
 ]
 
 [[package]]
+name = "iprogress"
+version = "0.4"
+source = { registry = "https://nexus.equinix.com/repository/pypi-mirror/simple/" }
+dependencies = [
+    { name = "six" },
+]
+sdist = { url = "https://nexus.equinix.com/repository/pypi-mirror/packages/iprogress/0.4/IProgress-0.4.tar.gz", hash = "sha256:55c6bce8ad4401889330fb1125c0bf7810bfbfe0105c058f861ae91e962d51eb", size = 10209, upload-time = "2016-06-22T07:00:37.596Z" }
+wheels = [
+    { url = "https://nexus.equinix.com/repository/pypi-mirror/packages/iprogress/0.4/IProgress-0.4-py3-none-any.whl", hash = "sha256:098ba92780bf0eb3f2f3a0d4109e48d1f3c8ba57d821c6838f9ccb73e4fdc576", size = 11709, upload-time = "2016-06-22T07:00:41.816Z" },
+]
+
+[[package]]
 name = "ipykernel"
 version = "7.4.0"
 source = { registry = "https://nexus.equinix.com/repository/pypi-mirror/simple/" }
@@ -4213,6 +4225,7 @@ mlx = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "iprogress" },
     { name = "ipykernel" },
     { name = "jupyterlab" },
     { name = "nbclient" },
@@ -4246,6 +4259,7 @@ provides-extras = ["gpu", "mlx"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "iprogress", specifier = ">=0.4" },
     { name = "ipykernel", specifier = ">=7.0" },
     { name = "jupyterlab", specifier = ">=4.6.6" },
     { name = "nbclient", specifier = ">=0.10" },
